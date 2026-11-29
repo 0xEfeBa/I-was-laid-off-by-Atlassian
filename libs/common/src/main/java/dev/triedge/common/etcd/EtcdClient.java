@@ -10,15 +10,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 public class EtcdClient {
 
     static final int MAX_TXN_OPERATIONS = 100;
+    static final String RANGE = "/v3/kv/range";
+    static final String TXN = "/v3/kv/txn";
 
     private final RestClient rest;
     private final @Nullable EtcdCredentials credentials;
@@ -34,7 +38,7 @@ public class EtcdClient {
     }
 
     public Optional<String> get(String key) {
-        RangeResponse response = call("/v3/kv/range", Map.of("key", encode(key)), RangeResponse.class);
+        RangeResponse response = call(RANGE, Map.of("key", encode(key)), RangeResponse.class);
         if (response == null || response.kvs() == null || response.kvs().isEmpty()) {
             return Optional.empty();
         }
@@ -42,7 +46,7 @@ public class EtcdClient {
     }
 
     public Map<String, String> getPrefix(String prefix) {
-        RangeResponse response = call("/v3/kv/range",
+        RangeResponse response = call(RANGE,
                 Map.of("key", encode(prefix), "range_end", prefixEnd(prefix)), RangeResponse.class);
         Map<String, String> result = new LinkedHashMap<>();
         if (response != null && response.kvs() != null) {
@@ -69,7 +73,7 @@ public class EtcdClient {
         for (int start = 0; start < operations.size(); start += MAX_TXN_OPERATIONS) {
             List<Map<String, Object>> chunk = operations.subList(start,
                     Math.min(start + MAX_TXN_OPERATIONS, operations.size()));
-            call("/v3/kv/txn", Map.of("success", chunk), TxnResponse.class);
+            call(TXN, Map.of("success", chunk), TxnResponse.class);
         }
     }
 
@@ -82,8 +86,7 @@ public class EtcdClient {
                         "create_revision", "0")),
                 "success", List.of(Map.of(
                         "request_put", Map.of("key", encode(key), "value", encode(value)))));
-        TxnResponse response = call("/v3/kv/txn", request, TxnResponse.class);
-        return response != null && Boolean.TRUE.equals(response.succeeded());
+        return conditional(request, () -> get(key).map(value::equals).orElse(false));
     }
 
     public boolean putAllIfUnchanged(Map<String, String> create, Map<String, String> unchanged) {
@@ -98,8 +101,8 @@ public class EtcdClient {
         if (compare.isEmpty()) {
             return true;
         }
-        TxnResponse response = call("/v3/kv/txn", Map.of("compare", compare, "success", success), TxnResponse.class);
-        return response != null && Boolean.TRUE.equals(response.succeeded());
+        return conditional(Map.of("compare", compare, "success", success), () -> create.entrySet().stream()
+                .allMatch(entry -> get(entry.getKey()).map(entry.getValue()::equals).orElse(false)));
     }
 
     public boolean deleteIfValue(String key, String expected) {
@@ -111,11 +114,30 @@ public class EtcdClient {
                         "value", encode(expected))),
                 "success", List.of(Map.of(
                         "request_delete_range", Map.of("key", encode(key)))));
-        TxnResponse response = call("/v3/kv/txn", request, TxnResponse.class);
+        return conditional(request, () -> get(key).isEmpty());
+    }
+
+    private boolean conditional(Map<String, Object> request, BooleanSupplier appliedBeforeTheRetry) {
+        try {
+            return succeeded(authorizedCall(TXN, request, TxnResponse.class));
+        } catch (ResourceAccessException e) {
+            return succeeded(authorizedCall(TXN, request, TxnResponse.class)) || appliedBeforeTheRetry.getAsBoolean();
+        }
+    }
+
+    private static boolean succeeded(@Nullable TxnResponse response) {
         return response != null && Boolean.TRUE.equals(response.succeeded());
     }
 
     private <T> @Nullable T call(String path, Object body, Class<T> responseType) {
+        try {
+            return authorizedCall(path, body, responseType);
+        } catch (ResourceAccessException e) {
+            return authorizedCall(path, body, responseType);
+        }
+    }
+
+    private <T> @Nullable T authorizedCall(String path, Object body, Class<T> responseType) {
         if (credentials == null) {
             return send(path, body, responseType, null);
         }

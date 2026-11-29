@@ -148,7 +148,8 @@ public class ControlPlaneConfiguration {
     @Bean
     ValidationService validationService(TenantDirectory directory, ControlPlaneProperties properties,
             ConfigRenderer renderer, EnvoyValidator envoy) {
-        return new ValidationService(directory, new NamespaceOwnershipCheck(properties.forbiddenBackendHosts()),
+        return new ValidationService(directory, new NamespaceOwnershipCheck(properties.forbiddenBackendHosts(),
+                properties.trustedBackendHosts(), NamespaceOwnershipCheck.DNS),
                 renderer, envoy);
     }
 }

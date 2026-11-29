@@ -83,8 +83,29 @@ class AuthorizationServiceTest {
                 .containsEntry("x-user-auth", "session")
                 .containsEntry("x-target-region", "eu");
         assertThat(response.getOkResponse().getHeadersToRemoveList())
-                .containsExactlyInAnyOrder("x-internal-debug", "x-tenant-repo-id")
-                .doesNotContain("accept", "authorization");
+                .containsExactlyInAnyOrder("x-internal-debug", "x-tenant-repo-id", "authorization")
+                .doesNotContain("accept");
+    }
+
+    @Test
+    void platformCredentialsAreKeptOnlyWhenTheRequestIsForwarded() {
+        Map<String, String> headers = Map.of("authorization", "Bearer " + tokens.token(userId, "us"));
+
+        CheckResponse forwarded = service.decide(request(rule("jwt", null, false, "home"), headers));
+
+        assertThat(added(forwarded)).containsEntry("x-target-region", "us");
+        assertThat(forwarded.getOkResponse().getHeadersToRemoveList()).doesNotContain("authorization");
+    }
+
+    @Test
+    void platformCredentialsAreRemovedOnAnonymousRoutesButOtherCredentialsAreKept() {
+        CheckResponse platform = service.decide(request(rule("none", null, false),
+                Map.of("authorization", "Bearer " + tokens.token(userId, "eu"))));
+        CheckResponse foreign = service.decide(request(rule("none", null, false),
+                Map.of("authorization", "Bearer the-tenants-own-api-key")));
+
+        assertThat(platform.getOkResponse().getHeadersToRemoveList()).containsExactly("authorization");
+        assertThat(foreign.getOkResponse().getHeadersToRemoveList()).isEmpty();
     }
 
     @Test
@@ -120,7 +141,8 @@ class AuthorizationServiceTest {
                 Map.of("authorization", "Bearer " + tokens.token(userId, "eu"), "x-user-role", "ADMIN")));
 
         Map<String, String> sentToHook = hookRequest.get().getAttributes().getRequest().getHttp().getHeadersMap();
-        assertThat(sentToHook).containsEntry("x-user-role", "USER").containsEntry("x-user-id", userId.toString());
+        assertThat(sentToHook).containsEntry("x-user-role", "USER").containsEntry("x-user-id", userId.toString())
+                .doesNotContainKey("authorization");
         assertThat(added(response)).containsEntry("x-backend-set", "shard-2")
                 .containsEntry("x-target-region", "us")
                 .containsEntry("x-user-role", "USER");
@@ -172,7 +194,12 @@ class AuthorizationServiceTest {
     }
 
     private static Struct rule(String auth, String hook, boolean failOpen) {
+        return rule(auth, hook, failOpen, "local");
+    }
+
+    private static Struct rule(String auth, String hook, boolean failOpen, String routeBy) {
         Struct.Builder rule = Struct.newBuilder()
+                .putFields("route_by", Value.newBuilder().setStringValue(routeBy).build())
                 .putFields("tenant", Value.newBuilder().setStringValue("platform").build())
                 .putFields("auth", Value.newBuilder().setStringValue(auth).build())
                 .putFields("regions", Value.newBuilder().setListValue(ListValue.newBuilder()

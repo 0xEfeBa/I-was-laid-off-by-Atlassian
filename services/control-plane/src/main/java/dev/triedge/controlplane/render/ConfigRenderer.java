@@ -78,6 +78,7 @@ public class ConfigRenderer {
     public static final String AUTH_METADATA = "triedge.auth";
     public static final String TARGET_REGION_HEADER = "x-target-region";
     public static final String HOP_HEADER = "x-triedge-hop";
+    static final int MAX_REQUEST_HEADERS_KB = 16;
     public static final String SERVED_BY_HEADER = "x-served-by-region";
 
     private static final String EXT_AUTHZ = "envoy.filters.http.ext_authz";
@@ -393,6 +394,8 @@ public class ConfigRenderer {
                 .setStatPrefix(LISTENER)
                 .setCodecType(HttpConnectionManager.CodecType.AUTO)
                 .setStripAnyHostPort(true)
+                .setServerHeaderTransformation(HttpConnectionManager.ServerHeaderTransformation.PASS_THROUGH)
+                .setMaxRequestHeadersKb(UInt32Value.of(MAX_REQUEST_HEADERS_KB))
                 .setUseRemoteAddress(BoolValue.of(true))
                 .setXffNumTrustedHops(trustedHops)
                 .setNormalizePath(BoolValue.of(true))
@@ -423,7 +426,7 @@ public class ConfigRenderer {
                         .build())))
                 .addHttpFilters(HttpFilter.newBuilder()
                         .setName("envoy.filters.http.router")
-                        .setTypedConfig(Any.pack(Router.getDefaultInstance())));
+                        .setTypedConfig(Any.pack(Router.newBuilder().setSuppressEnvoyHeaders(true).build())));
         if (tracing != null) {
             manager.setTracing(HttpConnectionManager.Tracing.newBuilder()
                     .setRandomSampling(Percent.newBuilder().setValue(tracing.samplingPercent()))

@@ -50,6 +50,12 @@ public class UserController {
         if (!caller.admin()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Administrator role required");
         }
+        if (id.equals(caller.id())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Administrators cannot ban themselves");
+        }
+        if (accounts.findAnywhere(id).filter(User::admin).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Administrators cannot be banned");
+        }
         User banned = accounts.ban(id);
         return new BanResponse(banned.id(), banned.username(), banned.bannedAt());
     }

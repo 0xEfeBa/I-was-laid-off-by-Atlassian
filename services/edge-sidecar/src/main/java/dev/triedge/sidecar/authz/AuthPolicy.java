@@ -42,6 +42,10 @@ public class AuthPolicy {
             case Credentials.AccessToken token when rule.auth() != RouteRule.Auth.JWT -> pats.validate(token.token());
             default -> Optional.empty();
         });
+        if (user.isEmpty() && rule.auth() != RouteRule.Auth.PAT && !jwts.ready()
+                && Credentials.parse(authorization).orElse(null) instanceof Credentials.Session) {
+            return new Decision.Deny(503, "Sessions cannot be checked yet, try again shortly", false);
+        }
         if (user.isEmpty()) {
             return new Decision.Deny(401, "Valid credentials are required", rule.acceptsAccessTokens());
         }
@@ -49,6 +53,13 @@ public class AuthPolicy {
             return new Decision.Deny(403, "The token does not have the required scopes " + rule.scopes(), false);
         }
         return new Decision.Allow(user.get());
+    }
+
+    public boolean isPlatformCredential(@Nullable String authorization) {
+        return Credentials.parse(authorization).flatMap(credentials -> switch (credentials) {
+            case Credentials.Session session -> jwts.validate(session.jwt());
+            case Credentials.AccessToken token -> pats.validate(token.token());
+        }).isPresent();
     }
 
     private boolean notBanned(AuthenticatedUser user) {

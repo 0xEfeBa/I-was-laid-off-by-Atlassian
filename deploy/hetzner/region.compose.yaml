@@ -132,6 +132,7 @@ services:
       TRIEDGE_IDENTITY_SECURE_COOKIES: "false"
       TRIEDGE_IDENTITY_ALLOWED_ORIGINS: http://localhost:5173
       <<: [*tracing, *listen]
+      SERVER_ADDRESS: ${SELF}
 
   edge-sidecar:
     <<: *app
@@ -156,7 +157,7 @@ services:
       TRIEDGE_CLUSTERS_US_MAX_POOL_SIZE: 3
       TRIEDGE_CLUSTERS_AP_MAX_POOL_SIZE: 3
       TRIEDGE_SIDECAR_ISSUER: tri-edge
-      TRIEDGE_SIDECAR_JWKS_URL: http://127.0.0.1:8130/.well-known/jwks.json
+      TRIEDGE_SIDECAR_JWKS_URL: http://${SELF}:8130/.well-known/jwks.json
       TRIEDGE_SIDECAR_ETCD_URL: http://127.0.0.1:2379
       TRIEDGE_SIDECAR_ETCD_USERNAME: edge-sidecar
       TRIEDGE_SIDECAR_ETCD_PASSWORD: ${ETCD_EDGE_SIDECAR_PASSWORD}
@@ -188,6 +189,7 @@ services:
       TRIEDGE_BROKER_ETCD_PASSWORD: ${ETCD_BROKER_PASSWORD}
       TRIEDGE_BROKER_CONTROL_PLANE_URLS: http://127.0.0.1:8100,http://127.0.0.1:8101
       <<: [*tracing, *listen]
+      SERVER_ADDRESS: ${SELF}
 
   control-plane: &control-plane
     <<: *app
@@ -265,8 +267,8 @@ services:
     extra_hosts:
       - "control-plane:127.0.0.1"
       - "control-plane-2:127.0.0.1"
-      - "identity:127.0.0.1"
-      - "broker:127.0.0.1"
+      - "identity:${SELF}"
+      - "broker:${SELF}"
       - "echo:127.0.0.1"
     volumes:
       - ./envoy/bootstrap.yaml:/etc/envoy/envoy.yaml:ro

@@ -14,6 +14,7 @@ import dev.triedge.common.testing.TestEtcd;
 import dev.triedge.identity.service.ReservationJanitor;
 import dev.triedge.identity.service.UsernameReservation;
 import jakarta.servlet.http.Cookie;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -103,10 +104,37 @@ class IdentityApiIT {
                 .andExpect(jsonPath("$[0].name").value("laptop"));
         assertThat(events(id.toString())).contains("USER_CREATED");
 
+        JsonNode withoutLifetime = body(mvc.perform(as(jsonPost("/v1/tokens",
+                        "{\"name\":\"ci\",\"scopes\":[\"edge:read\"]}"), id, "USER"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        Instant expiresAt = Instant.parse(withoutLifetime.get("token").get("expiresAt").asString());
+        assertThat(expiresAt).isBetween(Instant.now().plus(Duration.ofDays(29)), Instant.now().plus(Duration.ofDays(31)));
+        mvc.perform(as(delete("/v1/tokens/" + withoutLifetime.get("token").get("id").asString()), id, "USER"))
+                .andExpect(status().isNoContent());
+
         mvc.perform(as(delete("/v1/tokens/" + tokenId), id, "USER")).andExpect(status().isNoContent());
         mvc.perform(as(delete("/v1/tokens/" + tokenId), id, "USER")).andExpect(status().isNotFound());
         mvc.perform(as(get("/v1/tokens"), id, "USER")).andExpect(jsonPath("$.length()").value(0));
         assertThat(events(tokenId.toString())).containsExactly("PAT_CREATED", "PAT_REVOKED");
+    }
+
+    @Test
+    void aRevokedTokensNameCanBeUsedAgain() throws Exception {
+        UUID id = UUID.fromString(body(mvc.perform(jsonPost("/v1/signup", signup(unique()))).andReturn())
+                .get("id").asString());
+        String request = "{\"name\":\"ci\",\"scopes\":[\"edge:read\"]}";
+
+        JsonNode first = body(mvc.perform(as(jsonPost("/v1/tokens", request), id, "USER"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        mvc.perform(as(jsonPost("/v1/tokens", request), id, "USER"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("An active token named 'ci' already exists"));
+        mvc.perform(as(delete("/v1/tokens/" + first.get("token").get("id").asString()), id, "USER"))
+                .andExpect(status().isNoContent());
+        mvc.perform(as(jsonPost("/v1/tokens", request), id, "USER"))
+                .andExpect(status().isCreated());
     }
 
     @Test
@@ -219,6 +247,21 @@ class IdentityApiIT {
         mvc.perform(jsonPost("/v1/login", login(username, PASSWORD))).andExpect(status().isForbidden());
         mvc.perform(as(get("/v1/tokens"), id, "USER")).andExpect(jsonPath("$.length()").value(0));
         assertThat(events(id.toString())).containsExactly("USER_CREATED", "USER_BANNED");
+    }
+
+    @Test
+    void administratorsCannotBeBanned() throws Exception {
+        UUID admin = UUID.fromString(body(mvc.perform(jsonPost("/v1/signup", signup(unique()))).andReturn())
+                .get("id").asString());
+        jdbc.sql("UPDATE identity.users SET role = 'ADMIN' WHERE id = :id").param("id", admin).update();
+
+        mvc.perform(as(post("/v1/admin/users/" + admin + "/ban"), admin, "ADMIN"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Administrators cannot ban themselves"));
+        mvc.perform(as(post("/v1/admin/users/" + admin + "/ban"), UUID.randomUUID(), "ADMIN"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Administrators cannot be banned"));
+        assertThat(events(admin.toString())).containsExactly("USER_CREATED");
     }
 
     @Test

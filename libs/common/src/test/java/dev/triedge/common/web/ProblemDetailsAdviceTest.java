@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,9 +14,11 @@ import io.micrometer.tracing.Span;
 import io.micrometer.tracing.TraceContext;
 import io.micrometer.tracing.Tracer;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.ErrorResponseException;
@@ -42,6 +45,16 @@ class ProblemDetailsAdviceTest {
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.title").value("Internal Server Error"))
                 .andExpect(jsonPath("$.trace_id").value(TRACE))
+                .andExpect(content().string(not(containsString("hunter2"))));
+    }
+
+    @Test
+    void unreachableDatabaseIsATemporaryFailure() throws Exception {
+        mvc.perform(get("/database"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "5"))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("A backing service is temporarily unavailable"))
                 .andExpect(content().string(not(containsString("hunter2"))));
     }
 
@@ -73,6 +86,11 @@ class ProblemDetailsAdviceTest {
         @GetMapping("/boom")
         String boom() {
             throw new IllegalStateException("database password is hunter2");
+        }
+
+        @GetMapping("/database")
+        String database() {
+            throw new CannotGetJdbcConnectionException("connection to hunter2 refused");
         }
 
         @GetMapping("/missing")

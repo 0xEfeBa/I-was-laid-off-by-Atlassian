@@ -11,6 +11,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -18,6 +20,8 @@ public class UsernameReservation {
 
     static final String PREFIX = "/triedge/usernames/";
     static final String EMAILS = "/triedge/emails/";
+
+    private static final Logger log = LoggerFactory.getLogger(UsernameReservation.class);
 
     private final EtcdClient etcd;
 
@@ -31,9 +35,15 @@ public class UsernameReservation {
             return region + "|" + userId + "|" + createdAt.getEpochSecond();
         }
 
-        static Reservation decode(String value) {
+        static Optional<Reservation> decode(String value) {
             String[] parts = value.split("\\|");
-            return new Reservation(parts[0], UUID.fromString(parts[1]), Instant.ofEpochSecond(Long.parseLong(parts[2])));
+            try {
+                return parts.length == 3
+                        ? Optional.of(new Reservation(parts[0], UUID.fromString(parts[1]), Instant.ofEpochSecond(Long.parseLong(parts[2]))))
+                        : Optional.empty();
+            } catch (IllegalArgumentException e) {
+                return Optional.empty();
+            }
         }
     }
 
@@ -44,11 +54,11 @@ public class UsernameReservation {
     }
 
     public Optional<Reservation> find(String username) {
-        return etcd.get(PREFIX + username).map(Reservation::decode);
+        return etcd.get(PREFIX + username).flatMap(Reservation::decode);
     }
 
     public Optional<Reservation> findEmail(String email) {
-        return etcd.get(EMAILS + emailKey(email)).map(Reservation::decode);
+        return etcd.get(EMAILS + emailKey(email)).flatMap(Reservation::decode);
     }
 
     public boolean release(String username, UUID userId) {
@@ -83,7 +93,7 @@ public class UsernameReservation {
 
     private boolean releaseKey(String key, UUID userId) {
         Optional<String> current = etcd.get(key);
-        if (current.isEmpty() || !Reservation.decode(current.get()).userId().equals(userId)) {
+        if (current.isEmpty() || !Reservation.decode(current.get()).map(r -> r.userId().equals(userId)).orElse(false)) {
             return false;
         }
         return etcd.deleteIfValue(key, current.get());
@@ -91,7 +101,9 @@ public class UsernameReservation {
 
     private Map<String, Reservation> list(String prefix) {
         Map<String, Reservation> result = new LinkedHashMap<>();
-        etcd.getPrefix(prefix).forEach((key, value) -> result.put(key.substring(prefix.length()), Reservation.decode(value)));
+        etcd.getPrefix(prefix).forEach((key, value) -> Reservation.decode(value).ifPresentOrElse(
+                reservation -> result.put(key.substring(prefix.length()), reservation),
+                () -> log.warn("Skipping reservation {} with an unreadable value", key)));
         return result;
     }
 }

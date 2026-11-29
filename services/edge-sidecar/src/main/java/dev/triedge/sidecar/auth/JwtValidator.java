@@ -28,6 +28,13 @@ public class JwtValidator {
         this.clock = clock;
     }
 
+    public boolean ready() {
+        if (!keys.hasKeys()) {
+            keys.refreshIfDue();
+        }
+        return keys.hasKeys();
+    }
+
     public Optional<AuthenticatedUser> validate(String token) {
         try {
             SignedJWT jwt = SignedJWT.parse(token);

@@ -12,6 +12,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
 public class AccountService {
+
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
 
     static final Pattern USERNAME = Pattern.compile("[a-z0-9][a-z0-9-]{1,38}");
     static final Pattern EMAIL = Pattern.compile("[^@\\s]{1,64}@[^@\\s]{1,255}\\.[^@\\s]{2,}");
@@ -87,36 +91,45 @@ public class AccountService {
                     "Password must be " + MIN_PASSWORD + " to " + MAX_PASSWORD + " characters");
         }
         String home = ClusterContext.current().orElse(region);
-        User user = new User(UUID.randomUUID(), username, email.toLowerCase(Locale.ROOT),
-                passwords.hash(password), "USER", home, null, 1);
-        if (!reservations.reserve(username, user.email(),
-                new UsernameReservation.Reservation(home, user.id(), clock.instant()))) {
+        UUID id = UUID.randomUUID();
+        String normalizedEmail = email.toLowerCase(Locale.ROOT);
+        if (!reservations.reserve(username, normalizedEmail,
+                new UsernameReservation.Reservation(home, id, clock.instant()))) {
             throw new ApiException(HttpStatus.CONFLICT, reservations.find(username).isPresent()
                     ? "Username is already taken"
                     : "Email address is already registered");
         }
         try {
+            User user = new User(id, username, normalizedEmail, passwords.hash(password), "USER", home, null, 1);
             transactions.executeWithoutResult(status -> {
                 users.insert(user);
                 events.userCreated(user);
             });
+            return user;
         } catch (RuntimeException e) {
-            reservations.release(username, user.id());
-            reservations.releaseEmail(user.email(), user.id());
+            reservations.release(username, id);
+            reservations.releaseEmail(normalizedEmail, id);
             if (e instanceof DuplicateKeyException) {
                 throw new ApiException(HttpStatus.CONFLICT, "Email address is already registered");
             }
             throw e;
         }
-        return user;
     }
 
     public Session login(String username, String password) {
         if (username == null || password == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Username and password are required");
         }
-        String home = reservations.find(username).map(UsernameReservation.Reservation::region).orElse(region);
-        return ClusterContext.call(home, () -> loginAt(username, password));
+        return ClusterContext.call(homeOf(username), () -> loginAt(username, password));
+    }
+
+    private String homeOf(String username) {
+        try {
+            return reservations.find(username).map(UsernameReservation.Reservation::region).orElse(region);
+        } catch (RuntimeException e) {
+            log.warn("Could not look up the home region of a user, trying {}: {}", region, e.getMessage());
+            return region;
+        }
     }
 
     private Session loginAt(String username, String password) {

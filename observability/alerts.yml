@@ -45,7 +45,9 @@ groups:
           summary: "The control plane in {{ $labels.region }} could not build a configuration; proxies keep the previous one"
 
       - alert: OutboxEventSkipped
-        expr: increase(triedge_outbox_skipped_total[10m]) > 0
+        expr: >-
+          increase(triedge_outbox_skipped_total[10m]) > 0
+          or (triedge_outbox_skipped_total unless triedge_outbox_skipped_total offset 10m)
         labels: { severity: critical }
         annotations:
           summary: "{{ $labels.service }} in {{ $labels.region }} skipped a broken {{ $labels.type }} event from {{ $labels.cluster }}; find it in the logs"

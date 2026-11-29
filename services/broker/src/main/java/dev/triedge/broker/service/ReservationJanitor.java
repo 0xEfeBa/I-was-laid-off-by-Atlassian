@@ -80,7 +80,7 @@ public class ReservationJanitor {
         boolean abandoned = holding.isEmpty() || !holding.get().live()
                 || (hosts && !holding.get().busy() && !activeHosts(holding.get()).contains(reserved));
         return abandoned && etcd.get(key)
-                .filter(value -> TenantReservations.Holder.decode(value).tenantId().equals(holder.tenantId()))
+                .filter(value -> TenantReservations.heldBy(value, holder.tenantId()))
                 .map(value -> etcd.deleteIfValue(key, value)).orElse(false);
     }
 

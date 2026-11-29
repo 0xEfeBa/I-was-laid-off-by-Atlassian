@@ -28,6 +28,8 @@ import org.slf4j.LoggerFactory;
 
 public class AuthorizationService extends AuthorizationGrpc.AuthorizationImplBase {
 
+    static final String AUTHORIZATION = "authorization";
+
     static final List<String> RESERVED_PREFIXES =
             List.of("x-user-", "x-tenant-", "x-target-region", "x-backend-set", "x-internal-");
 
@@ -79,10 +81,12 @@ public class AuthorizationService extends AuthorizationGrpc.AuthorizationImplBas
             added.put("x-user-scopes", String.join(",", user.scopes()));
             added.put("x-user-auth", user.kind() == AuthenticatedUser.Kind.SESSION ? "session" : "token");
         }
-        added.put(HeaderAllowlist.TARGET_REGION, routing.targetRegion(rule, user));
+        String target = routing.targetRegion(rule, user);
+        added.put(HeaderAllowlist.TARGET_REGION, target);
+        boolean platformCredential = user != null || policy.isPlatformCredential(requestHeaders.get(AUTHORIZATION));
 
         if (rule.hook() != null) {
-            HookClient.Result result = hooks.call(rule.hook(), withVerifiedHeaders(request, added));
+            HookClient.Result result = hooks.call(rule.hook(), withVerifiedHeaders(request, added, platformCredential));
             switch (result) {
                 case HookClient.Result.Allowed allowed -> added.putAll(allowlist.filter(rule, allowed.headers()));
                 case HookClient.Result.Denied hookDenied -> {
@@ -103,16 +107,20 @@ public class AuthorizationService extends AuthorizationGrpc.AuthorizationImplBas
         requestHeaders.keySet().stream()
                 .filter(name -> isReserved(name) && !added.containsKey(name.toLowerCase(Locale.ROOT)))
                 .forEach(ok::addHeadersToRemove);
+        if (platformCredential && routing.isLocal(target)) {
+            ok.addHeadersToRemove(AUTHORIZATION);
+        }
         return CheckResponse.newBuilder()
                 .setStatus(Status.newBuilder().setCode(Code.OK_VALUE))
                 .setOkResponse(ok)
                 .build();
     }
 
-    private static CheckRequest withVerifiedHeaders(CheckRequest request, Map<String, String> verified) {
+    private static CheckRequest withVerifiedHeaders(CheckRequest request, Map<String, String> verified,
+            boolean dropCredential) {
         Map<String, String> headers = new LinkedHashMap<>();
         request.getAttributes().getRequest().getHttp().getHeadersMap().forEach((name, value) -> {
-            if (!isReserved(name)) {
+            if (!isReserved(name) && !(dropCredential && AUTHORIZATION.equalsIgnoreCase(name))) {
                 headers.put(name, value);
             }
         });

@@ -34,6 +34,7 @@ class ControlPlaneApplicationIT {
         registry.add("triedge.clusters.eu.password", connection::password);
         registry.add("triedge.control-plane.xds-port", () -> "0");
         registry.add("triedge.control-plane.etcd-url", TestEtcd::url);
+        registry.add("triedge.control-plane.trusted-backend-hosts", () -> "echo,api.t-shop.svc");
         registry.add("triedge.control-plane.system-tenants-dir", () -> System.getProperty("triedge.system-tenants"));
         registry.add("triedge.control-plane.envoy-validation", () -> "false");
         registry.add("server.port", () -> "0");

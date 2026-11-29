@@ -56,6 +56,20 @@ class TenantReservationsIT {
         assertThat(reservations.reserve(other, "c" + suffix, List.of(host("drop"))).conflicts()).isEmpty();
     }
 
+    @Test
+    void anUnreadableReservationOnlyBlocksItsOwnKey() {
+        UUID tenant = UUID.randomUUID();
+        etcd.put(TenantReservations.HOSTS + host("broken"), "xxx");
+
+        assertThat(reservations.reserve(tenant, null, List.of(host("broken"))).conflicts())
+                .containsExactly("/hosts: " + host("broken") + " is already used by another tenant");
+        assertThat(reservations.hosts()).doesNotContainKey(host("broken"));
+        assertThat(reservations.releaseHosts(tenant, List.of(host("broken")))).isZero();
+        assertThat(reservations.reserve(tenant, null, List.of(host("fine"))).conflicts()).isEmpty();
+
+        etcd.delete(TenantReservations.HOSTS + host("broken"));
+    }
+
     private String host(String label) {
         return label + "." + suffix + ".test";
     }

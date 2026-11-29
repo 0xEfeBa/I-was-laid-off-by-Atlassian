@@ -21,6 +21,7 @@ public record ControlPlaneProperties(
             "localhost", "identity", "edge-sidecar", "control-plane", "broker", "postgres", "etcd",
             "prometheus", "loki", "tempo", "grafana", "envoy", "metadata.google.internal"
         }) List<String> forbiddenBackendHosts,
+        @DefaultValue("echo") List<String> trustedBackendHosts,
         @DefaultValue("PT0.1S") Duration coalesce,
         @DefaultValue("PT0.2S") Duration pollInterval,
         @DefaultValue Map<String, String> remoteRegions,

@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -27,11 +29,19 @@ public class TenantReservations {
             return tenantId + "|" + region + "|" + createdAt.getEpochSecond();
         }
 
-        static Holder decode(String value) {
+        static Optional<Holder> decode(String value) {
             String[] parts = value.split("\\|");
-            return new Holder(UUID.fromString(parts[0]), parts[1], Instant.ofEpochSecond(Long.parseLong(parts[2])));
+            try {
+                return parts.length == 3
+                        ? Optional.of(new Holder(UUID.fromString(parts[0]), parts[1], Instant.ofEpochSecond(Long.parseLong(parts[2]))))
+                        : Optional.empty();
+            } catch (IllegalArgumentException e) {
+                return Optional.empty();
+            }
         }
     }
+
+    private static final Logger log = LoggerFactory.getLogger(TenantReservations.class);
 
     public record Reserved(List<String> conflicts, List<String> createdHosts) {
     }
@@ -51,13 +61,13 @@ public class TenantReservations {
         Map<String, String> create = new LinkedHashMap<>();
         Map<String, String> unchanged = new LinkedHashMap<>();
         List<String> conflicts = new ArrayList<>();
-        if (name != null) {
-            claim(NAMES + name, tenantId, value, create, unchanged)
-                    .ifPresent(taken -> conflicts.add("/name: '" + name + "' is already taken"));
+        if (name != null && taken(NAMES + name, tenantId, value, create, unchanged)) {
+            conflicts.add("/name: '" + name + "' is already taken");
         }
         for (String host : hosts) {
-            claim(HOSTS + host, tenantId, value, create, unchanged)
-                    .ifPresent(taken -> conflicts.add("/hosts: " + host + " is already used by another tenant"));
+            if (taken(HOSTS + host, tenantId, value, create, unchanged)) {
+                conflicts.add("/hosts: " + host + " is already used by another tenant");
+            }
         }
         if (!conflicts.isEmpty()) {
             return new Reserved(conflicts, List.of());
@@ -94,32 +104,37 @@ public class TenantReservations {
         return list(HOSTS);
     }
 
-    private Optional<Holder> claim(String key, UUID tenantId, String value, Map<String, String> create,
+    private boolean taken(String key, UUID tenantId, String value, Map<String, String> create,
             Map<String, String> unchanged) {
         Optional<String> current = etcd.get(key);
         if (current.isEmpty()) {
             create.put(key, value);
-            return Optional.empty();
+            return false;
         }
-        Holder holder = Holder.decode(current.get());
-        if (holder.tenantId().equals(tenantId)) {
+        if (heldBy(current.get(), tenantId)) {
             unchanged.put(key, current.get());
-            return Optional.empty();
+            return false;
         }
-        return Optional.of(holder);
+        return true;
     }
 
     private boolean release(String key, UUID tenantId) {
         Optional<String> current = etcd.get(key);
-        if (current.isEmpty() || !Holder.decode(current.get()).tenantId().equals(tenantId)) {
+        if (current.isEmpty() || !heldBy(current.get(), tenantId)) {
             return false;
         }
         return etcd.deleteIfValue(key, current.get());
     }
 
+    static boolean heldBy(String value, UUID tenantId) {
+        return Holder.decode(value).map(holder -> holder.tenantId().equals(tenantId)).orElse(false);
+    }
+
     private Map<String, Holder> list(String prefix) {
         Map<String, Holder> result = new LinkedHashMap<>();
-        etcd.getPrefix(prefix).forEach((key, value) -> result.put(key.substring(prefix.length()), Holder.decode(value)));
+        etcd.getPrefix(prefix).forEach((key, value) -> Holder.decode(value).ifPresentOrElse(
+                holder -> result.put(key.substring(prefix.length()), holder),
+                () -> log.warn("Skipping reservation {} with an unreadable value", key)));
         return result;
     }
 }

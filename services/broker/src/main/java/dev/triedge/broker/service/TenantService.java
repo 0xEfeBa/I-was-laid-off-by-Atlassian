@@ -237,11 +237,20 @@ public class TenantService {
         if (!actor.canSee(tenant)) {
             throw new TenantException(TenantException.Kind.CONFLICT, "'" + instance.instanceId() + "' is already taken");
         }
-        if (!PROVISION.equals(instance.operation()) || !instance.parametersHash().equals(valid.hash())) {
-            throw new TenantException(TenantException.Kind.CONFLICT,
-                    "The instance already exists with different parameters");
+        if (PROVISION.equals(instance.operation()) && instance.parametersHash().equals(valid.hash())) {
+            if (instance.inProgress()) {
+                return new Accepted(PROVISION + ":1", false);
+            }
+            if (tenant.activeVersion() != null) {
+                return new Accepted(PROVISION + ":1", true);
+            }
+            return submit(actor, tenant.id(), valid, null);
         }
-        return new Accepted(PROVISION + ":1", !instance.inProgress());
+        if (!instance.inProgress() && tenant.activeVersion() != null
+                && tenants.specHash(tenant.id(), tenant.activeVersion()).map(valid.hash()::equals).orElse(false)) {
+            return new Accepted(PROVISION + ":1", true);
+        }
+        throw new TenantException(TenantException.Kind.CONFLICT, "The instance already exists with different parameters");
     }
 
     private ServiceInstance ownedInstance(Actor actor, String instanceId) {

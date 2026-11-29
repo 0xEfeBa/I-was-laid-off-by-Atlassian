@@ -20,6 +20,10 @@ public class PlatformRouting {
         this.leaderOf = leaderOf;
     }
 
+    public boolean isLocal(String region) {
+        return localRegion.equals(region);
+    }
+
     public String targetRegion(RouteRule rule, @Nullable AuthenticatedUser user) {
         if (rule.routeBy() != RouteRule.RouteBy.HOME || user == null) {
             return localRegion;

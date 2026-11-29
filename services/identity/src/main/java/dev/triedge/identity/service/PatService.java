@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,6 +23,7 @@ public class PatService {
 
     static final int MAX_ACTIVE_TOKENS = 20;
     static final Duration MAX_LIFETIME = Duration.ofDays(365);
+    static final Duration DEFAULT_LIFETIME = Duration.ofDays(30);
 
     public record CreatedPat(PersonalAccessToken pat, String token) {
     }
@@ -41,31 +43,36 @@ public class PatService {
         this.clock = clock;
     }
 
-    public CreatedPat create(UUID userId, String name, List<String> scopes, @Nullable Duration lifetime) {
+    public CreatedPat create(UUID userId, String name, List<String> scopes, @Nullable Duration requestedLifetime) {
+        Duration lifetime = requestedLifetime == null ? DEFAULT_LIFETIME : requestedLifetime;
         if (name == null || name.isBlank() || name.length() > 100) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Token name must be 1 to 100 characters");
         }
         if (scopes == null || scopes.isEmpty() || !SCOPES.containsAll(scopes)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Scopes must be a non-empty subset of " + SCOPES);
         }
-        if (lifetime != null && (lifetime.isNegative() || lifetime.isZero() || lifetime.compareTo(MAX_LIFETIME) > 0)) {
+        if (lifetime.isNegative() || lifetime.isZero() || lifetime.compareTo(MAX_LIFETIME) > 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Token lifetime must be between 1 and 365 days");
         }
         String token = SecretTokens.newPat();
         Instant now = clock.instant();
         PersonalAccessToken pat = new PersonalAccessToken(
                 UUID.randomUUID(), userId, name, SecretTokens.hash(token), List.copyOf(scopes),
-                lifetime == null ? null : now.plus(lifetime), null, null, now);
-        transactions.executeWithoutResult(status -> {
-            if (!users.lockActive(userId)) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "The account is banned");
-            }
-            if (tokens.activePats(userId).size() >= MAX_ACTIVE_TOKENS) {
-                throw new ApiException(HttpStatus.CONFLICT, "At most " + MAX_ACTIVE_TOKENS + " active tokens are allowed");
-            }
-            tokens.insertPat(pat);
-            events.patCreated(pat);
-        });
+                now.plus(lifetime), null, null, now);
+        try {
+            transactions.executeWithoutResult(status -> {
+                if (!users.lockActive(userId)) {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "The account is banned");
+                }
+                if (tokens.activePats(userId).size() >= MAX_ACTIVE_TOKENS) {
+                    throw new ApiException(HttpStatus.CONFLICT, "At most " + MAX_ACTIVE_TOKENS + " active tokens are allowed");
+                }
+                tokens.insertPat(pat);
+                events.patCreated(pat);
+            });
+        } catch (DuplicateKeyException e) {
+            throw new ApiException(HttpStatus.CONFLICT, "An active token named '" + name + "' already exists");
+        }
         return new CreatedPat(pat, token);
     }
 

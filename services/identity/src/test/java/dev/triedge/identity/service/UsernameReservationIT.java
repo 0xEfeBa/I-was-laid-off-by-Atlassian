@@ -70,4 +70,15 @@ class UsernameReservationIT {
 
         assertThat(reservations.all()).containsOnlyKeys("a", "b");
     }
+
+    @Test
+    void anUnreadableReservationIsSkippedInsteadOfBreakingEveryone() {
+        reservations.reserve("a", "a@x.test", new UsernameReservation.Reservation("eu", UUID.randomUUID(), Instant.now()));
+        TestEtcd.put(UsernameReservation.PREFIX + "broken", "xxx");
+        TestEtcd.put(UsernameReservation.PREFIX + "short", "eu|not-a-uuid");
+
+        assertThat(reservations.all()).containsOnlyKeys("a");
+        assertThat(reservations.find("broken")).isEmpty();
+        assertThat(reservations.release("broken", UUID.randomUUID())).isFalse();
+    }
 }

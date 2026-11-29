@@ -95,3 +95,50 @@ test("tenant changes need a token with the write scope", async ({ request, user 
   expect(denied.status()).toBe(403);
   expect((await request.get("/api/tenants", { headers: bearer(readOnly) })).status()).toBe(200);
 });
+
+test("platform credentials are not passed on to a tenant's backend", async ({ request, user }) => {
+  const token = await createToken(request, user.accessToken, ["edge:read", "edge:write"]);
+  const name = tenantName();
+  const host = `${name}.localhost`;
+
+  const created = await request.put(`/v2/service_instances/${name}?accepts_incomplete=true`, {
+    headers: { ...bearer(token), ...BROKER_HEADERS },
+    data: { service_id: "tri-edge-tenant", plan_id: "standard", parameters: spec(name, [host]) },
+  });
+  expect(created.status()).toBe(202);
+  await waitUntilLive(request, token, name, 1);
+
+  for (const credentials of [bearer(user.accessToken), bearer(token)]) {
+    const seen = (await (await viaHost(request, host, "/private", credentials)).json()) as {
+      headers: Record<string, string>;
+    };
+    expect(seen.headers["x-user-name"]).toBe(user.username);
+    expect(seen.headers).not.toHaveProperty("authorization");
+  }
+  const anonymous = (await (await viaHost(request, host, "/", bearer(token))).json()) as {
+    headers: Record<string, string>;
+  };
+  expect(anonymous.headers).not.toHaveProperty("authorization");
+  const foreign = (await (await viaHost(request, host, "/", { authorization: "Bearer the-tenants-own-key" })).json()) as {
+    headers: Record<string, string>;
+  };
+  expect(foreign.headers.authorization).toBe("Bearer the-tenants-own-key");
+});
+
+test("tenants cannot point at internal names that are not on the deny list", async ({ request, user }) => {
+  const token = await createToken(request, user.accessToken, ["edge:read", "edge:write"]);
+
+  for (const backend of ["control-plane-2:8101", "postgres-exporter:9187", "tri-edge-identity-1:8130"]) {
+    const name = tenantName();
+    const created = await request.put(`/v2/service_instances/${name}?accepts_incomplete=true`, {
+      headers: { ...bearer(token), ...BROKER_HEADERS },
+      data: { service_id: "tri-edge-tenant", plan_id: "standard", parameters: spec(name, [`${name}.localhost`], backend) },
+    });
+    expect(created.status()).toBe(202);
+    expect(await waitForOperation(request, token, name)).toContain("which tenants may not use");
+    await request.delete(
+      `/v2/service_instances/${name}?service_id=tri-edge-tenant&plan_id=standard&accepts_incomplete=true`,
+      { headers: { ...bearer(token), ...BROKER_HEADERS } },
+    );
+  }
+});

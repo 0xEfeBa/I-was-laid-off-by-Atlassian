@@ -52,6 +52,24 @@ class AuthPolicyTest {
     }
 
     @Test
+    void sessionsAreATemporaryFailureUntilSigningKeysAreKnown() {
+        AuthPolicy starting = new AuthPolicy(
+                new JwtValidator(new JwksProvider(RestClient.create(), "http://127.0.0.1:9/.well-known/jwks.json",
+                        Duration.ofSeconds(30), Clock.systemUTC()), TestTokens.ISSUER, Clock.systemUTC()),
+                new PatValidator(index, Clock.systemUTC()),
+                index);
+
+        assertThat(starting.decide(rule(RouteRule.Auth.JWT), jwt))
+                .isEqualTo(new AuthPolicy.Decision.Deny(503, "Sessions cannot be checked yet, try again shortly", false));
+        assertThat(starting.decide(rule(RouteRule.Auth.PAT), jwt))
+                .isInstanceOfSatisfying(AuthPolicy.Decision.Deny.class, deny -> assertThat(deny.status()).isEqualTo(401));
+        assertThat(starting.decide(rule(RouteRule.Auth.JWT_OR_PAT), "Bearer tep_read"))
+                .isInstanceOf(AuthPolicy.Decision.Allow.class);
+        assertThat(starting.decide(rule(RouteRule.Auth.JWT), null))
+                .isEqualTo(new AuthPolicy.Decision.Deny(401, "Valid credentials are required", false));
+    }
+
+    @Test
     void sessionRoutesAcceptOnlySessions() {
         assertThat(policy.decide(rule(RouteRule.Auth.JWT), jwt)).isInstanceOf(AuthPolicy.Decision.Allow.class);
         assertThat(policy.decide(rule(RouteRule.Auth.JWT), "Bearer tep_read"))

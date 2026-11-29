@@ -148,6 +148,10 @@ class BrokerApiIT {
         worker.drain();
         mvc.perform(async(patch(INSTANCES + name), owner).content(update(name, second)))
                 .andExpect(status().isOk());
+        mvc.perform(async(put(INSTANCES + name), owner).content(provision(name, second)))
+                .andExpect(status().isOk());
+        mvc.perform(async(put(INSTANCES + name), owner).content(provision(name, first)))
+                .andExpect(status().isConflict());
         assertThat(etcd.get(TenantReservations.HOSTS + first)).isEmpty();
         assertThat(etcd.get(TenantReservations.HOSTS + second)).isPresent();
 
@@ -299,6 +303,27 @@ class BrokerApiIT {
         lastOperation(name, owner)
                 .andExpect(jsonPath("$.state").value("failed"))
                 .andExpect(jsonPath("$.description").value(Matchers.containsString("could not validate")));
+    }
+
+    @Test
+    void repeatingAFailedProvisionValidatesItAgain() throws Exception {
+        String name = "retry-" + suffix;
+        when(controlPlane.validate(any())).thenReturn(new ControlPlaneClient.Outcome(false, List.of("not reachable")));
+
+        mvc.perform(async(put(INSTANCES + name), owner).content(provision(name, name + ".test")))
+                .andExpect(status().isAccepted());
+        worker.drain();
+        lastOperation(name, owner).andExpect(jsonPath("$.state").value("failed"));
+
+        when(controlPlane.validate(any())).thenReturn(new ControlPlaneClient.Outcome(true, List.of()));
+        mvc.perform(async(put(INSTANCES + name), owner).content(provision(name, name + ".test")))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.operation").value("update:2"));
+        worker.drain();
+        lastOperation(name, owner, "update:2").andExpect(jsonPath("$.state").value("succeeded"));
+        mvc.perform(async(put(INSTANCES + name), owner).content(provision(name, name + ".test")))
+                .andExpect(status().isOk());
+        assertThat(etcd.get(TenantReservations.HOSTS + name + ".test")).isPresent();
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
@@ -21,6 +22,7 @@ import org.springframework.context.SmartLifecycle;
 public class XdsServer implements SmartLifecycle {
 
     public static final String ALL_ADDRESSES = "0.0.0.0";
+    static final Duration PERMITTED_KEEPALIVE = Duration.ofSeconds(5);
 
     private static final Logger log = LoggerFactory.getLogger(XdsServer.class);
 
@@ -99,6 +101,8 @@ public class XdsServer implements SmartLifecycle {
         health = new HealthStatusManager();
         try {
             server = NettyServerBuilder.forAddress(new InetSocketAddress(address, port))
+                    .permitKeepAliveTime(PERMITTED_KEEPALIVE.toSeconds(), TimeUnit.SECONDS)
+                    .permitKeepAliveWithoutCalls(true)
                     .addService(discovery.getAggregatedDiscoveryServiceImpl())
                     .addService(health.getHealthService())
                     .build()

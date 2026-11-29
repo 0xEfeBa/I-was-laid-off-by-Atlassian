@@ -23,7 +23,7 @@ class ValidationServiceTest {
     private final AtomicReference<EnvoyResources> validated = new AtomicReference<>();
     private final AtomicReference<List<String>> envoyErrors = new AtomicReference<>(List.of());
     private final ValidationService service = new ValidationService(directory,
-            new NamespaceOwnershipCheck(List.of("identity", "postgres")),
+            new NamespaceOwnershipCheck(List.of("identity", "postgres"), List.of(), NamespaceOwnershipCheckTest::resolve),
             new ConfigRenderer("eu", 8080, "edge-sidecar", 9001),
             resources -> {
                 validated.set(resources);
@@ -95,7 +95,7 @@ class ValidationServiceTest {
     @Test
     void aConflictWithAnotherTenantDoesNotRevealIt() {
         ValidationService checked = new ValidationService(directory,
-                new NamespaceOwnershipCheck(List.of()),
+                new NamespaceOwnershipCheck(List.of(), List.of(), NamespaceOwnershipCheckTest::resolve),
                 new ConfigRenderer("eu", 8080, "edge-sidecar", 9001),
                 resources -> clusterNames(resources).containsAll(List.of("tenant.blog.main", "tenant.shop.main"))
                         ? List.of("tenant.blog.main and tenant.shop.main collide")
@@ -109,7 +109,7 @@ class ValidationServiceTest {
     }
 
     private ValidationService serviceRejecting(String tenant) {
-        return new ValidationService(directory, new NamespaceOwnershipCheck(List.of()),
+        return new ValidationService(directory, new NamespaceOwnershipCheck(List.of(), List.of(), NamespaceOwnershipCheckTest::resolve),
                 new ConfigRenderer("eu", 8080, "edge-sidecar", 9001),
                 resources -> clusterNames(resources).contains("tenant." + tenant + ".main")
                         ? List.of("tenant." + tenant + " is broken")
