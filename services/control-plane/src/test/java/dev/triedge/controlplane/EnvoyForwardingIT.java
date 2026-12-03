@@ -72,6 +72,8 @@ class EnvoyForwardingIT {
                     endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: %s, port_value: %d } } } }] }]
             """;
 
+    private static final String SUBNET = "10.231.66.0/24";
+    private static final Map<String, String> PEER_IPS = Map.of("eu", "10.231.66.10", "us", "10.231.66.11");
     private static final HttpClient http = HttpClient.newHttpClient();
     private static Network network;
     private static Server authz;
@@ -116,15 +118,17 @@ class EnvoyForwardingIT {
         });
         upstream.start();
 
-        network = Network.newNetwork();
-        String subnet = DockerClientFactory.instance().client().inspectNetworkCmd().withNetworkId(network.getId())
-                .exec().getIpam().getConfig().getFirst().getSubnet();
+        network = Network.builder()
+                .createNetworkCmdModifier(cmd -> cmd.withIpam(new com.github.dockerjava.api.model.Network.Ipam()
+                        .withConfig(new com.github.dockerjava.api.model.Network.Ipam.Config().withSubnet(SUBNET))))
+                .build();
+        List<String> peers = List.of(PEER_IPS.get("eu") + "/32", PEER_IPS.get("us") + "/32");
         int backend = upstream.getAddress().getPort();
-        eu = region("eu", Map.of("us", "envoy-us"), subnet, List.of(
+        eu = region("eu", Map.of("us", "envoy-us"), peers, List.of(
                 tenant("blog", List.of("us"), TenantSpec.RouteBy.LOCAL, backend),
                 tenant("shop", List.of("eu", "us"), TenantSpec.RouteBy.HOME, backend),
                 tenant("loop", List.of("us"), TenantSpec.RouteBy.LOCAL, backend)));
-        us = region("us", Map.of("eu", "envoy-eu"), subnet, List.of(
+        us = region("us", Map.of("eu", "envoy-eu"), peers, List.of(
                 tenant("blog", List.of("us"), TenantSpec.RouteBy.LOCAL, backend),
                 tenant("shop", List.of("eu", "us"), TenantSpec.RouteBy.HOME, backend),
                 tenant("loop", List.of("eu"), TenantSpec.RouteBy.LOCAL, backend)));
@@ -170,10 +174,20 @@ class EnvoyForwardingIT {
         assertThat(get(us, "blog.test", Map.of(ConfigRenderer.HOP_HEADER, "eu")).statusCode()).isEqualTo(200);
     }
 
-    private static Region region(String name, Map<String, String> remotes, String subnet, List<ActiveTenant> tenants)
+    @Test
+    void aClientCannotSkipForwardingWithAForgedHopHeader() throws Exception {
+        eventually(eu, "blog.test", Map.of(), 200);
+
+        HttpResponse<String> response = get(eu, "blog.test", Map.of(ConfigRenderer.HOP_HEADER, "us"));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue(ConfigRenderer.SERVED_BY_HEADER)).contains("us");
+    }
+
+    private static Region region(String name, Map<String, String> remotes, List<String> peers, List<ActiveTenant> tenants)
             throws IOException {
         List<ActiveTenant> list = new CopyOnWriteArrayList<>(tenants);
-        ConfigRenderer renderer = new ConfigRenderer(name, LISTENER, HOST, authz.getPort(), remotes, List.of(subnet));
+        ConfigRenderer renderer = new ConfigRenderer(name, LISTENER, HOST, authz.getPort(), remotes, peers);
         SimpleCache<String> cache = new SimpleCache<>(node -> SnapshotPublisher.GROUP);
         SnapshotPublisher publisher = new SnapshotPublisher(cache, renderer, () -> list, Duration.ofMillis(50));
         int port = freePort();
@@ -183,6 +197,7 @@ class EnvoyForwardingIT {
         GenericContainer<?> envoy = new GenericContainer<>("envoyproxy/envoy:v1.39.4")
                 .withNetwork(network)
                 .withNetworkAliases("envoy-" + name)
+                .withCreateContainerCmdModifier(cmd -> cmd.withIpv4Address(PEER_IPS.get(name)))
                 .withCopyToContainer(Transferable.of(BOOTSTRAP.formatted(name, HOST, port)), "/etc/envoy/envoy.yaml")
                 .withCommand("-c", "/etc/envoy/envoy.yaml", "--log-level", "warn")
                 .withExposedPorts(LISTENER, 9901)

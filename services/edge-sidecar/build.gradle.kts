@@ -8,6 +8,7 @@ dependencies {
     implementation("io.grpc:grpc-netty-shaded")
     implementation("io.grpc:grpc-stub")
     implementation("io.grpc:grpc-protobuf")
+    implementation("io.grpc:grpc-services")
 
     testImplementation(testFixtures(project(":libs:common")))
     testImplementation("io.grpc:grpc-inprocess")

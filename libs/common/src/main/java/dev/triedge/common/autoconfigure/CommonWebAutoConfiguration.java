@@ -1,5 +1,9 @@
 package dev.triedge.common.autoconfigure;
 
+import dev.triedge.common.web.DrainOnShutdown;
+import org.springframework.boot.convert.DurationStyle;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import dev.triedge.common.tracing.RequestsOnlySampler;
 import dev.triedge.common.web.ProblemDetailsAdvice;
 import io.micrometer.tracing.Tracer;
@@ -22,6 +26,13 @@ public class CommonWebAutoConfiguration {
     @ConditionalOnMissingBean(ResponseEntityExceptionHandler.class)
     ProblemDetailsAdvice problemDetailsAdvice(ObjectProvider<Tracer> tracer) {
         return new ProblemDetailsAdvice(tracer.getIfAvailable(() -> Tracer.NOOP));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    DrainOnShutdown drainOnShutdown(ApplicationEventPublisher events,
+            @Value("${triedge.shutdown.drain:3s}") String drain) {
+        return new DrainOnShutdown(events, DurationStyle.detectAndParse(drain));
     }
 
     @Bean

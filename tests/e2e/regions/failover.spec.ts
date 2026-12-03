@@ -6,6 +6,11 @@ import { BROKER_HEADERS, createToken, spec, viaHost, waitForOperation } from "..
 
 const REGIONS = ["eu", "us", "ap"] as const;
 type Region = (typeof REGIONS)[number];
+const LOST = (process.env.LOSE ?? "eu") as Region;
+const SURVIVORS = REGIONS.filter((region) => region !== LOST);
+if (!REGIONS.includes(LOST)) {
+  throw new Error(`LOSE must be one of ${REGIONS.join(", ")}`);
+}
 
 interface Resident {
   region: Region;
@@ -65,7 +70,7 @@ async function tenantNames(api: APIRequestContext, token: string): Promise<strin
   return ((await response.json()) as { name: string }[]).map((tenant) => tenant.name);
 }
 
-test("every user lives in a home region and nothing is lost when eu goes down", async () => {
+test(`every user lives in a home region and nothing is lost when ${LOST} goes down`, async () => {
   const api = {} as Record<Region, APIRequestContext>;
   for (const region of REGIONS) {
     api[region] = await http.newContext({ baseURL: gateway(region), extraHTTPHeaders: { host: "localhost" } });
@@ -92,29 +97,30 @@ test("every user lives in a home region and nothing is lost when eu goes down", 
     }
   }
 
-  const european = residents.find((resident) => resident.region === "eu")!;
-  console.log(`powering off eu: ${process.env.KILL_COMMAND}`);
+  const homeless = residents.find((resident) => resident.region === LOST)!;
+  const [first, second] = SURVIVORS as [Region, Region];
+  console.log(`powering off ${LOST}: ${process.env.KILL_COMMAND}`);
   execSync(process.env.KILL_COMMAND ?? "false", { stdio: "inherit" });
   const lostAt = Date.now();
 
   await expect
-    .poll(async () => (await api.us.post("/v1/login", { data: { username: european.username, password: PASSWORD } })).status(),
+    .poll(async () => (await api[first].post("/v1/login", { data: { username: homeless.username, password: PASSWORD } })).status(),
       { timeout: 300_000, intervals: [2000] })
     .toBe(200);
-  console.log(`eu users could log in again ${Math.round((Date.now() - lostAt) / 1000)} s after eu went down`);
+  console.log(`${LOST} users could log in again ${Math.round((Date.now() - lostAt) / 1000)} s after ${LOST} went down`);
 
   for (const resident of residents) {
-    for (const region of ["us", "ap"] as const) {
+    for (const region of SURVIVORS) {
       expect(await tenantNames(api[region], resident.token)).toContain(resident.tenant);
       expect((await viaHost(api[region], `${resident.tenant}.example.test`)).status()).toBe(200);
     }
   }
 
-  const afterLoss = `geo-eu2-${randomUUID().slice(0, 6)}`;
-  await provision(api.ap, european.token, afterLoss);
-  await liveIn(api.ap, european.token, afterLoss, ["us", "ap"]);
-  expect((await viaHost(api.us, `${afterLoss}.example.test`)).status()).toBe(200);
-  console.log(`a new tenant for an eu user went live in us and ap ${Math.round((Date.now() - lostAt) / 1000)} s after eu went down`);
+  const afterLoss = `geo-${LOST}2-${randomUUID().slice(0, 6)}`;
+  await provision(api[second], homeless.token, afterLoss);
+  await liveIn(api[second], homeless.token, afterLoss, SURVIVORS);
+  expect((await viaHost(api[first], `${afterLoss}.example.test`)).status()).toBe(200);
+  console.log(`a new tenant for a ${LOST} user went live in ${SURVIVORS.join(" and ")} ${Math.round((Date.now() - lostAt) / 1000)} s after ${LOST} went down`);
 
   for (const region of REGIONS) {
     await api[region].dispose();

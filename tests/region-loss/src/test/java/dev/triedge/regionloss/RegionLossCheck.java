@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -35,14 +38,23 @@ final class RegionLossCheck {
     static Result run(Regions regions, Duration writeFor, int writers) throws Exception {
         List<Long> acknowledged = new CopyOnWriteArrayList<>();
         AtomicLong ids = new AtomicLong();
+        CountDownLatch connected = new CountDownLatch(writers);
         List<CompletableFuture<Void>> running = new ArrayList<>();
-        for (int i = 0; i < writers; i++) {
-            running.add(CompletableFuture.runAsync(() -> write(regions, ids, acknowledged)));
-        }
-        Thread.sleep(writeFor);
+        ExecutorService pool = Executors.newFixedThreadPool(writers);
+        try {
+            for (int i = 0; i < writers; i++) {
+                running.add(CompletableFuture.runAsync(() -> write(regions, ids, acknowledged, connected), pool));
+            }
+            if (!connected.await(1, TimeUnit.MINUTES)) {
+                throw new IllegalStateException("Not every writer reached the primary within a minute");
+            }
+            Thread.sleep(writeFor);
 
-        regions.losePrimaryRegion();
-        CompletableFuture.allOf(running.toArray(CompletableFuture[]::new)).get(2, TimeUnit.MINUTES);
+            regions.losePrimaryRegion();
+            CompletableFuture.allOf(running.toArray(CompletableFuture[]::new)).get(2, TimeUnit.MINUTES);
+        } finally {
+            pool.shutdownNow();
+        }
 
         try (Connection promoted = regions.failOver()) {
             return new Result(List.copyOf(acknowledged), ids(promoted));
@@ -66,8 +78,16 @@ final class RegionLossCheck {
         }
     }
 
-    private static void write(Regions regions, AtomicLong ids, List<Long> acknowledged) {
-        try (Connection connection = regions.primary()) {
+    private static void write(Regions regions, AtomicLong ids, List<Long> acknowledged, CountDownLatch connected) {
+        Connection connection;
+        try {
+            connection = regions.primary();
+        } catch (SQLException e) {
+            connected.countDown();
+            return;
+        }
+        connected.countDown();
+        try (connection) {
             while (true) {
                 long id = ids.incrementAndGet();
                 insert(connection, id);

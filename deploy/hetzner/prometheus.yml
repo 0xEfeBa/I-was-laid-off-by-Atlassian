@@ -11,31 +11,31 @@ scrape_configs:
     static_configs:
       - targets: ["10.66.0.1:9100", "10.66.0.1:9101"]
         labels: { region: eu, service: control-plane }
-      - targets: ["10.66.0.1:9110"]
+      - targets: ["10.66.0.1:9110", "10.66.0.1:9111"]
         labels: { region: eu, service: broker }
-      - targets: ["10.66.0.1:9120"]
+      - targets: ["10.66.0.1:9120", "10.66.0.1:9121"]
         labels: { region: eu, service: edge-sidecar }
-      - targets: ["10.66.0.1:9130"]
+      - targets: ["10.66.0.1:9130", "10.66.0.1:9131"]
         labels: { region: eu, service: identity }
       - targets: ["10.66.0.1:9180"]
         labels: { region: eu, service: echo }
       - targets: ["10.66.0.2:9100", "10.66.0.2:9101"]
         labels: { region: us, service: control-plane }
-      - targets: ["10.66.0.2:9110"]
+      - targets: ["10.66.0.2:9110", "10.66.0.2:9111"]
         labels: { region: us, service: broker }
-      - targets: ["10.66.0.2:9120"]
+      - targets: ["10.66.0.2:9120", "10.66.0.2:9121"]
         labels: { region: us, service: edge-sidecar }
-      - targets: ["10.66.0.2:9130"]
+      - targets: ["10.66.0.2:9130", "10.66.0.2:9131"]
         labels: { region: us, service: identity }
       - targets: ["10.66.0.2:9180"]
         labels: { region: us, service: echo }
       - targets: ["10.66.0.3:9100", "10.66.0.3:9101"]
         labels: { region: ap, service: control-plane }
-      - targets: ["10.66.0.3:9110"]
+      - targets: ["10.66.0.3:9110", "10.66.0.3:9111"]
         labels: { region: ap, service: broker }
-      - targets: ["10.66.0.3:9120"]
+      - targets: ["10.66.0.3:9120", "10.66.0.3:9121"]
         labels: { region: ap, service: edge-sidecar }
-      - targets: ["10.66.0.3:9130"]
+      - targets: ["10.66.0.3:9130", "10.66.0.3:9131"]
         labels: { region: ap, service: identity }
       - targets: ["10.66.0.3:9180"]
         labels: { region: ap, service: echo }

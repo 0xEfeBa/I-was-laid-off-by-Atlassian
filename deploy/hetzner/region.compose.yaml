@@ -106,7 +106,7 @@ services:
     volumes:
       - db-ap:/var/lib/postgresql/data
 
-  identity:
+  identity: &identity
     <<: *app
     image: ${IMAGES:-tri-edge}-identity:${VERSION:-local}
     build:
@@ -114,7 +114,7 @@ services:
       dockerfile: docker/spring-service.Dockerfile
       args:
         SERVICE: identity
-    environment:
+    environment: &identity-env
       TRIEDGE_REGION: ${REGION}
       TRIEDGE_CLUSTERS_EU_URL: jdbc:postgresql://${EU_IP}:5431,${US_IP}:5431,${AP_IP}:5431/triedge?targetServerType=primary
       TRIEDGE_CLUSTERS_EU_USERNAME: identity_service
@@ -134,7 +134,7 @@ services:
       <<: [*tracing, *listen]
       SERVER_ADDRESS: ${SELF}
 
-  edge-sidecar:
+  edge-sidecar: &edge-sidecar
     <<: *app
     image: ${IMAGES:-tri-edge}-edge-sidecar:${VERSION:-local}
     build:
@@ -142,7 +142,7 @@ services:
       dockerfile: docker/spring-service.Dockerfile
       args:
         SERVICE: edge-sidecar
-    environment:
+    environment: &edge-sidecar-env
       TRIEDGE_REGION: ${REGION}
       TRIEDGE_CLUSTERS_EU_URL: jdbc:postgresql://${SELF}:5431,${EU_IP}:5431,${US_IP}:5431,${AP_IP}:5431/triedge?targetServerType=any
       TRIEDGE_CLUSTERS_EU_USERNAME: edge_sidecar
@@ -165,7 +165,7 @@ services:
       TRIEDGE_SIDECAR_GRPC_ADDRESS: 127.0.0.1
       <<: [*tracing, *listen]
 
-  broker:
+  broker: &broker
     <<: *app
     image: ${IMAGES:-tri-edge}-broker:${VERSION:-local}
     build:
@@ -173,7 +173,7 @@ services:
       dockerfile: docker/spring-service.Dockerfile
       args:
         SERVICE: broker
-    environment:
+    environment: &broker-env
       TRIEDGE_REGION: ${REGION}
       TRIEDGE_CLUSTERS_EU_URL: jdbc:postgresql://${EU_IP}:5431,${US_IP}:5431,${AP_IP}:5431/triedge?targetServerType=primary
       TRIEDGE_CLUSTERS_EU_USERNAME: broker
@@ -190,6 +190,25 @@ services:
       TRIEDGE_BROKER_CONTROL_PLANE_URLS: http://127.0.0.1:8100,http://127.0.0.1:8101
       <<: [*tracing, *listen]
       SERVER_ADDRESS: ${SELF}
+
+  identity-2:
+    <<: *identity
+    environment:
+      <<: *identity-env
+      SERVER_PORT: 8131
+
+  edge-sidecar-2:
+    <<: *edge-sidecar
+    environment:
+      <<: *edge-sidecar-env
+      SERVER_PORT: 8121
+      TRIEDGE_SIDECAR_GRPC_PORT: 9002
+
+  broker-2:
+    <<: *broker
+    environment:
+      <<: *broker-env
+      SERVER_PORT: 8111
 
   control-plane: &control-plane
     <<: *app
@@ -220,6 +239,9 @@ services:
       TRIEDGE_CONTROL_PLANE_REMOTE_REGIONS_US: ${US_IP}
       TRIEDGE_CONTROL_PLANE_REMOTE_REGIONS_AP: ${AP_IP}
       TRIEDGE_CONTROL_PLANE_PEER_CIDRS: 10.66.0.0/24
+      TRIEDGE_CONTROL_PLANE_SIDECAR_PORTS: 9001,9002
+      TRIEDGE_CONTROL_PLANE_SYSTEM_REPLICAS_IDENTITY: identity:8131
+      TRIEDGE_CONTROL_PLANE_SYSTEM_REPLICAS_BROKER: broker:8111
       TRIEDGE_CONTROL_PLANE_TENANT_SOURCE_ADDRESS: ${TENANT_SOURCE}
       TRIEDGE_CONTROL_PLANE_XDS_ADDRESS: 127.0.0.1
       TRIEDGE_CONTROL_PLANE_TRACING_COLLECTOR: ${OBS_IP}:4318

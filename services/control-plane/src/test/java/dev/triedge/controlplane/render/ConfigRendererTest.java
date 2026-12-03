@@ -285,6 +285,99 @@ class ConfigRendererTest {
     }
 
     @Test
+    void onlyPeerEnvoysMaySendTheHopHeader() throws Exception {
+        EnvoyResources resources = threeRegions.render(List.of(TestTenants.tenant("shop", 3, shop)), false);
+        var chains = resources.listeners().getFirst().getFilterChainsList();
+
+        HttpConnectionManager outside = chains.get(0).getFilters(0).getTypedConfig().unpack(HttpConnectionManager.class);
+        assertThat(outside.getEarlyHeaderMutationExtensionsList()).hasSize(1);
+        var mutation = outside.getEarlyHeaderMutationExtensions(0).getTypedConfig().unpack(
+                io.envoyproxy.envoy.extensions.http.early_header_mutation.header_mutation.v3.HeaderMutation.class);
+        assertThat(mutation.getMutations(0).getRemove()).isEqualTo(ConfigRenderer.HOP_HEADER);
+        HttpConnectionManager peers = chains.get(1).getFilters(0).getTypedConfig().unpack(HttpConnectionManager.class);
+        assertThat(peers.getEarlyHeaderMutationExtensionsList()).isEmpty();
+
+        VirtualHost host = resources.routes().getFirst().getVirtualHosts(0);
+        assertThat(host.getRoutes(0).getRequestHeadersToRemoveList()).doesNotContain(ConfigRenderer.HOP_HEADER);
+        assertThat(host.getRoutes(1).getRequestHeadersToRemoveList()).contains(ConfigRenderer.HOP_HEADER);
+        assertThat(host.getRoutes(2).getRequestHeadersToRemoveList()).contains(ConfigRenderer.HOP_HEADER);
+    }
+
+    @Test
+    void withoutPeersTheHopHeaderIsKeptSoForwardingCannotLoop() throws Exception {
+        ConfigRenderer noPeers = new ConfigRenderer("eu", 8080, "edge-sidecar", 9001,
+                Map.of("us", "10.66.0.2", "ap", "10.66.0.3"), List.of());
+
+        EnvoyResources resources = noPeers.render(List.of(TestTenants.tenant("shop", 3, shop)), false);
+
+        assertThat(manager(resources).getEarlyHeaderMutationExtensionsList()).isEmpty();
+    }
+
+    private static ActiveTenant platform() {
+        TenantSpec spec = new TenantSpec("platform", List.of("eu", "us", "ap"), List.of("localhost"),
+                List.of(new TenantSpec.Backend("identity", "identity", 8130), new TenantSpec.Backend("broker", "broker", 8110)),
+                List.of(new TenantSpec.Route("/v1/", TenantSpec.Match.PREFIX, List.of(), "identity", TenantSpec.Auth.NONE,
+                        List.of(), TenantSpec.RouteBy.LOCAL, null, null)),
+                null);
+        return new ActiveTenant(java.util.UUID.randomUUID(), "platform", 1, spec, true);
+    }
+
+    @Test
+    void secondCopiesAreHealthCheckedEjectedAndRetried() throws Exception {
+        ConfigRenderer replicated = new ConfigRenderer("eu", 8080, "127.0.0.1", 9001, Map.of(), List.of(), null, null,
+                new ConfigRenderer.Replicas(List.of(9001, 9002), Map.of("identity", List.of("identity:8131"))));
+
+        EnvoyResources resources = replicated.render(List.of(platform()), false);
+
+        Cluster sidecar = cluster(resources, ConfigRenderer.SIDECAR_CLUSTER);
+        assertThat(sidecar.getLoadAssignment().getEndpoints(0).getLbEndpointsList())
+                .extracting(e -> e.getEndpoint().getAddress().getSocketAddress().getPortValue())
+                .containsExactly(9001, 9002);
+        assertThat(sidecar.hasOutlierDetection()).isTrue();
+        ExtAuthz authz = manager(resources).getHttpFiltersList().stream()
+                .filter(f -> f.getName().equals("envoy.filters.http.ext_authz")).findFirst().orElseThrow()
+                .getTypedConfig().unpack(ExtAuthz.class);
+        assertThat(authz.getGrpcService().getRetryPolicy().getNumRetries().getValue()).isEqualTo(1);
+        assertThat(authz.getGrpcService().getRetryPolicy().getRetryOn()).contains("unavailable");
+
+        Cluster identity = cluster(resources, "tenant.platform.identity");
+        assertThat(identity.getLoadAssignment().getEndpoints(0).getLbEndpointsList())
+                .extracting(e -> e.getEndpoint().getAddress().getSocketAddress().getPortValue() + "/"
+                        + e.getEndpoint().getHealthCheckConfig().getPortValue())
+                .containsExactly("8130/9130", "8131/9131");
+        assertThat(identity.getHealthChecks(0).getHttpHealthCheck().getPath()).isEqualTo("/actuator/health/readiness");
+        assertThat(identity.getHealthChecks(0).getInterval().getSeconds()).isEqualTo(1);
+        assertThat(identity.hasOutlierDetection()).isTrue();
+        Route toIdentity = identityRoute(resources);
+        assertThat(toIdentity.getRoute().getRetryPolicy().getRetryOn())
+                .isEqualTo("connect-failure,refused-stream,reset-before-request");
+
+        Cluster broker = cluster(resources, "tenant.platform.broker");
+        assertThat(broker.getHealthChecksList()).isEmpty();
+        assertThat(broker.getLoadAssignment().getEndpoints(0).getLbEndpointsCount()).isEqualTo(1);
+    }
+
+    @Test
+    void aSingleCopyIsLeftAsItWas() throws Exception {
+        EnvoyResources resources = renderer.render(List.of(platform()), false);
+
+        Cluster sidecar = cluster(resources, ConfigRenderer.SIDECAR_CLUSTER);
+        assertThat(sidecar.getLoadAssignment().getEndpoints(0).getLbEndpointsCount()).isEqualTo(1);
+        assertThat(sidecar.hasOutlierDetection()).isFalse();
+        assertThat(cluster(resources, "tenant.platform.identity").getHealthChecksList()).isEmpty();
+        assertThat(identityRoute(resources).getRoute().hasRetryPolicy()).isFalse();
+    }
+
+    private static Route identityRoute(EnvoyResources resources) {
+        return resources.routes().getFirst().getVirtualHosts(0).getRoutesList().stream()
+                .filter(r -> r.getRoute().getCluster().equals("tenant.platform.identity")).findFirst().orElseThrow();
+    }
+
+    private static Cluster cluster(EnvoyResources resources, String name) {
+        return resources.clusters().stream().filter(c -> c.getName().equals(name)).findFirst().orElseThrow();
+    }
+
+    @Test
     void requestsAreNormalizedAndBounded() throws Exception {
         EnvoyResources resources = renderer.render(List.of(), false);
         HttpConnectionManager manager = manager(resources);

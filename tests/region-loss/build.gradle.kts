@@ -8,7 +8,7 @@ dependencies {
     testRuntimeOnly("org.postgresql:postgresql")
 }
 
-val remote = listOf("eu", "us", "ap", "password", "kill").associateWith {
+val remote = listOf("eu", "us", "ap", "password", "kill", "lose").associateWith {
     providers.gradleProperty("triedge.remote.$it")
 }
 

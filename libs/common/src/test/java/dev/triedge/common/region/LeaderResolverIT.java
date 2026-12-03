@@ -29,6 +29,16 @@ class LeaderResolverIT {
     @Test
     void missingLeaderMeansNoLeader() {
         assertThat(resolver.leaderRegion("ap")).isEmpty();
+        assertThat(resolver.leaderRegionHint("ap")).isEmpty();
+    }
+
+    @Test
+    void theHintReadsTheSameLeaderFromTheNearestMember() {
+        TestEtcd.put("/service/eu/leader", "us-eu");
+
+        assertThat(resolver.leaderRegionHint("eu")).contains("us");
+        assertThatThrownBy(() -> resolver.leaderRegionHint("eu/../secret"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

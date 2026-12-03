@@ -2,6 +2,7 @@ import http from "k6/http";
 import { check, fail, sleep } from "k6";
 
 const GATEWAY = __ENV.GATEWAY_URL || "http://envoy:8080";
+const HOME = __ENV.HOME_URL || "";
 const RATE = Number(__ENV.RATE || 200);
 const DURATION = __ENV.DURATION || "2m";
 const PASSWORD = "correct horse battery staple";
@@ -28,8 +29,8 @@ export const options = {
   summaryTrendStats: ["avg", "p(50)", "p(95)", "p(99)", "max"],
 };
 
-function post(path, body, headers = {}) {
-  return http.post(`${GATEWAY}${path}`, JSON.stringify(body), { headers: { ...JSON_HEADERS, ...headers } });
+function post(path, body, headers = {}, base = GATEWAY) {
+  return http.post(`${base}${path}`, JSON.stringify(body), { headers: { ...JSON_HEADERS, ...headers } });
 }
 
 function waitFor(predicate, what) {
@@ -45,12 +46,14 @@ function waitFor(predicate, what) {
 export function setup() {
   const suffix = Math.random().toString(36).slice(2, 10);
   const username = `load-${suffix}`;
-  post("/v1/signup", { username, email: `${username}@example.com`, password: PASSWORD });
-  const session = post("/v1/login", { username, password: PASSWORD }).json("accessToken");
+  const home = HOME || GATEWAY;
+  post("/v1/signup", { username, email: `${username}@example.com`, password: PASSWORD }, {}, home);
+  const session = post("/v1/login", { username, password: PASSWORD }, {}, home).json("accessToken");
   const token = post(
     "/v1/tokens",
     { name: "load", scopes: ["edge:read", "edge:write"], expiresInDays: 1 },
     { authorization: `Bearer ${session}` },
+    home,
   ).json("value");
   const auth = { authorization: `Bearer ${token}`, ...PLATFORM };
   waitFor(() => http.get(`${GATEWAY}/api/tenants`, { headers: auth }).status === 200, "the token");
@@ -82,11 +85,17 @@ export function setup() {
     const detail = http.get(`${GATEWAY}/api/tenants/${name}`, { headers: auth });
     return detail.status === 200 && detail.json("applied.eu") === 1;
   }, "the tenant to go live");
-  return { name, host, token };
+  return { name, host, token, session, username };
 }
 
 export default function (data) {
-  if (Math.random() < 0.8) {
+  if (HOME && Math.random() < 0.2) {
+    const response = http.get(`${GATEWAY}/api/tenants`, {
+      headers: { ...PLATFORM, authorization: `Bearer ${data.token}` },
+      tags: { route: "home" },
+    });
+    check(response, { "home 200": (r) => r.status === 200 });
+  } else if (Math.random() < 0.8) {
     const response = http.get(`${GATEWAY}/items/${__ITER}`, { headers: { host: data.host }, tags: { route: "public" } });
     check(response, { "public 200": (r) => r.status === 200 });
   } else {

@@ -13,8 +13,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public class ClusterDataSources implements AutoCloseable {
 
     static final Duration CONNECTION_TIMEOUT = Duration.ofSeconds(5);
-    static final int CONNECT_TIMEOUT_SECONDS = 5;
-    static final int SOCKET_TIMEOUT_SECONDS = 30;
+    static final int CONNECT_TIMEOUT_SECONDS = 2;
+    static final int SOCKET_TIMEOUT_SECONDS = 10;
+    static final int HOST_RECHECK_SECONDS = 2;
+    static final Duration VALIDATION_TIMEOUT = Duration.ofSeconds(1);
+    static final Duration KEEPALIVE = Duration.ofSeconds(30);
 
     private final Map<String, HikariDataSource> dataSources;
     private final Map<String, JdbcClient> clients;
@@ -68,9 +71,12 @@ public class ClusterDataSources implements AutoCloseable {
         config.setMaximumPoolSize(connection.maxPoolSize());
         config.setInitializationFailTimeout(-1);
         config.setConnectionTimeout(CONNECTION_TIMEOUT.toMillis());
-        config.addDataSourceProperty("connectTimeout", CONNECT_TIMEOUT_SECONDS);
-        config.addDataSourceProperty("socketTimeout", SOCKET_TIMEOUT_SECONDS);
-        config.addDataSourceProperty("tcpKeepAlive", true);
+        config.setValidationTimeout(VALIDATION_TIMEOUT.toMillis());
+        config.setKeepaliveTime(KEEPALIVE.toMillis());
+        config.addDataSourceProperty("connectTimeout", String.valueOf(CONNECT_TIMEOUT_SECONDS));
+        config.addDataSourceProperty("socketTimeout", String.valueOf(SOCKET_TIMEOUT_SECONDS));
+        config.addDataSourceProperty("tcpKeepAlive", "true");
+        config.addDataSourceProperty("hostRecheckSeconds", String.valueOf(HOST_RECHECK_SECONDS));
         return new HikariDataSource(config);
     }
 }

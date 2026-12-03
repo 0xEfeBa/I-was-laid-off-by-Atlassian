@@ -17,10 +17,18 @@ public class LeaderResolver {
     }
 
     public Optional<String> leaderRegion(String cluster) {
+        return etcd.get(leaderKey(cluster)).map(LeaderResolver::regionOf);
+    }
+
+    public Optional<String> leaderRegionHint(String cluster) {
+        return etcd.getFromLocalMember(leaderKey(cluster)).map(LeaderResolver::regionOf);
+    }
+
+    private String leaderKey(String cluster) {
         if (!CLUSTER_NAME.matcher(cluster).matches()) {
             throw new IllegalArgumentException("Invalid cluster name: " + cluster);
         }
-        return etcd.get(namespace + "/" + cluster + "/leader").map(LeaderResolver::regionOf);
+        return namespace + "/" + cluster + "/leader";
     }
 
     public boolean leads(String cluster, String localRegion) {

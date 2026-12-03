@@ -2,145 +2,135 @@ package dev.triedge.sidecar.routing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 class LeaderCacheTest {
 
-    private Instant now = Instant.parse("2026-10-17T12:00:00Z");
-    private final Deque<Supplier<Optional<String>>> answers = new ArrayDeque<>();
-    private int lookups;
-    private final Clock clock = new Clock() {
-        @Override
-        public ZoneOffset getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-    };
+    private final Map<String, Optional<String>> etcd = new ConcurrentHashMap<>();
+    private final AtomicInteger lookups = new AtomicInteger();
+    private volatile boolean etcdDown;
     private final LeaderCache cache = new LeaderCache(cluster -> {
-        lookups++;
-        return answers.removeFirst().get();
-    }, Duration.ofSeconds(1), clock);
+        lookups.incrementAndGet();
+        if (etcdDown) {
+            throw new IllegalStateException("etcd is down");
+        }
+        return etcd.getOrDefault(cluster, Optional.empty());
+    }, List.of("eu", "us", "ap"), Duration.ofSeconds(1));
 
     @Test
-    void leadersAreCachedForTheTtl() {
-        answers.add(() -> Optional.of("eu"));
-        answers.add(() -> Optional.of("us"));
+    void aRequestNeverLooksTheLeaderUpItself() {
+        etcd.put("eu", Optional.of("us"));
 
-        assertThat(cache.apply("eu")).contains("eu");
-        assertThat(cache.apply("eu")).contains("eu");
-        now = now.plusSeconds(2);
+        assertThat(cache.apply("eu")).isEmpty();
+        assertThat(lookups).hasValue(0);
+
+        cache.refresh();
+
         assertThat(cache.apply("eu")).contains("us");
-        assertThat(lookups).isEqualTo(2);
+        assertThat(cache.apply("eu")).contains("us");
+        assertThat(lookups).hasValue(3);
     }
 
     @Test
-    void lookupFailuresKeepTheLastKnownLeader() {
-        answers.add(() -> Optional.of("ap"));
-        answers.add(() -> {
-            throw new IllegalStateException("etcd is down");
-        });
-        answers.add(() -> {
-            throw new IllegalStateException("etcd is down");
-        });
+    void aRefreshFollowsTheLeaderWhenItMoves() {
+        etcd.put("ap", Optional.of("ap"));
+        cache.refresh();
+        etcd.put("ap", Optional.of("eu"));
+        cache.refresh();
 
-        assertThat(cache.apply("ap")).contains("ap");
-        now = now.plusSeconds(2);
-        assertThat(cache.apply("ap")).contains("ap");
+        assertThat(cache.apply("ap")).contains("eu");
+    }
+
+    @Test
+    void aClusterWithoutALeaderIsForgotten() {
+        etcd.put("us", Optional.of("us"));
+        cache.refresh();
+        etcd.remove("us");
+        cache.refresh();
+
         assertThat(cache.apply("us")).isEmpty();
     }
 
     @Test
-    void aFailedLookupIsNotRetriedUntilTheTtlPasses() {
-        answers.add(() -> Optional.of("eu"));
-        answers.add(() -> {
-            throw new IllegalStateException("etcd is down");
-        });
-        answers.add(() -> Optional.of("us"));
+    void whileEtcdIsDownTheLastKnownLeaderIsKept() {
+        etcd.put("ap", Optional.of("eu"));
+        cache.refresh();
+        etcdDown = true;
+        cache.refresh();
+        cache.refresh();
 
-        assertThat(cache.apply("eu")).contains("eu");
-        now = now.plusSeconds(2);
-        assertThat(cache.apply("eu")).contains("eu");
-        assertThat(cache.apply("eu")).contains("eu");
-        assertThat(cache.apply("eu")).contains("eu");
-        assertThat(lookups).isEqualTo(2);
-        now = now.plusSeconds(2);
-        assertThat(cache.apply("eu")).contains("us");
-        assertThat(lookups).isEqualTo(3);
+        assertThat(cache.apply("ap")).contains("eu");
+        assertThat(cache.apply("us")).isEmpty();
+
+        etcdDown = false;
+        etcd.put("ap", Optional.of("ap"));
+        cache.refresh();
+
+        assertThat(cache.apply("ap")).contains("ap");
     }
 
     @Test
-    void concurrentCallersShareOneLookup() throws InterruptedException {
-        AtomicInteger calls = new AtomicInteger();
-        CountDownLatch release = new CountDownLatch(1);
-        LeaderCache shared = new LeaderCache(cluster -> {
-            calls.incrementAndGet();
-            await(release);
-            return Optional.of("ap");
-        }, Duration.ofSeconds(1), Clock.systemUTC());
+    void onlyTheConfiguredClustersAreLookedUp() {
+        etcd.put("sa", Optional.of("sa"));
+        cache.refresh();
 
-        List<Thread> callers = new ArrayList<>();
-        List<Optional<String>> results = new CopyOnWriteArrayList<>();
-        for (int i = 0; i < 20; i++) {
-            callers.add(Thread.ofVirtual().start(() -> results.add(shared.apply("ap"))));
-        }
-        Thread.sleep(200);
-        release.countDown();
-        for (Thread caller : callers) {
-            caller.join();
-        }
-
-        assertThat(calls).hasValue(1);
-        assertThat(results).hasSize(20).allMatch(result -> result.equals(Optional.of("ap")));
+        assertThat(cache.apply("sa")).isEmpty();
+        assertThat(lookups).hasValue(3);
     }
 
     @Test
-    void callersDoNotWaitForARefreshWhenALeaderIsKnown() throws InterruptedException {
-        CountDownLatch release = new CountDownLatch(1);
+    void requestsDoNotWaitForASlowLookup() throws InterruptedException {
+        CountDownLatch slow = new CountDownLatch(1);
+        CountDownLatch looking = new CountDownLatch(1);
         AtomicInteger calls = new AtomicInteger();
-        LeaderCache slow = new LeaderCache(cluster -> {
-            if (calls.incrementAndGet() == 1) {
-                return Optional.of("eu");
+        LeaderCache waiting = new LeaderCache(cluster -> {
+            if (calls.incrementAndGet() > 1) {
+                looking.countDown();
+                await(slow);
             }
-            await(release);
             return Optional.of("us");
-        }, Duration.ofSeconds(1), clock);
+        }, List.of("eu"), Duration.ofSeconds(1));
+        waiting.refresh();
+        Thread refresher = Thread.ofVirtual().start(waiting::refresh);
+        assertThat(looking.await(5, TimeUnit.SECONDS)).isTrue();
 
-        assertThat(slow.apply("eu")).contains("eu");
-        now = now.plusSeconds(2);
-        List<Optional<String>> refreshed = new CopyOnWriteArrayList<>();
-        Thread refresher = Thread.ofVirtual().start(() -> refreshed.add(slow.apply("eu")));
-        while (calls.get() < 2) {
-            Thread.onSpinWait();
-        }
+        long started = System.nanoTime();
+        assertThat(waiting.apply("eu")).contains("us");
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofMillis(50));
 
-        assertThat(slow.apply("eu")).contains("eu");
-        assertThat(calls).hasValue(2);
-        release.countDown();
+        slow.countDown();
         refresher.join();
-        assertThat(refreshed).containsExactly(Optional.of("us"));
+    }
+
+    @Test
+    void startedCacheRefreshesInTheBackground() throws InterruptedException {
+        etcd.put("eu", Optional.of("eu"));
+        LeaderCache running = new LeaderCache(cluster -> etcd.getOrDefault(cluster, Optional.empty()),
+                List.of("eu"), Duration.ofMillis(20));
+        try {
+            running.start();
+            waitUntil(() -> running.apply("eu").equals(Optional.of("eu")));
+            etcd.put("eu", Optional.of("us"));
+            waitUntil(() -> running.apply("eu").equals(Optional.of("us")));
+        } finally {
+            running.close();
+        }
+    }
+
+    private static void waitUntil(java.util.function.BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!condition.getAsBoolean()) {
+            assertThat(System.nanoTime()).as("condition met within 5 s").isLessThan(deadline);
+            Thread.sleep(10);
+        }
     }
 
     private static void await(CountDownLatch latch) {

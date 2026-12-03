@@ -26,6 +26,8 @@ public record ControlPlaneProperties(
         @DefaultValue("PT0.2S") Duration pollInterval,
         @DefaultValue Map<String, String> remoteRegions,
         @DefaultValue List<String> peerCidrs,
+        @DefaultValue List<Integer> sidecarPorts,
+        @DefaultValue Map<String, List<String>> systemReplicas,
         @Nullable String tenantSourceAddress,
         @Nullable String tracingCollector,
         @DefaultValue("100") double tracingSampling,

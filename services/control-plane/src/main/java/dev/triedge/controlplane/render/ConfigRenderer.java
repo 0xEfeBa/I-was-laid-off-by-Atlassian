@@ -11,6 +11,8 @@ import dev.triedge.controlplane.source.ActiveTenant;
 import dev.triedge.tenant.TenantSpec;
 import io.envoyproxy.envoy.config.cluster.v3.CircuitBreakers;
 import io.envoyproxy.envoy.config.cluster.v3.Cluster;
+import io.envoyproxy.envoy.config.cluster.v3.OutlierDetection;
+import io.envoyproxy.envoy.config.core.v3.HealthCheck;
 import io.envoyproxy.envoy.config.core.v3.Address;
 import io.envoyproxy.envoy.config.core.v3.AggregatedConfigSource;
 import io.envoyproxy.envoy.config.core.v3.ApiVersion;
@@ -26,6 +28,7 @@ import io.envoyproxy.envoy.config.core.v3.Http2ProtocolOptions;
 import io.envoyproxy.envoy.config.core.v3.Metadata;
 import io.envoyproxy.envoy.config.core.v3.RuntimeFractionalPercent;
 import io.envoyproxy.envoy.config.core.v3.SocketAddress;
+import io.envoyproxy.envoy.config.core.v3.TypedExtensionConfig;
 import io.envoyproxy.envoy.config.endpoint.v3.ClusterLoadAssignment;
 import io.envoyproxy.envoy.config.endpoint.v3.Endpoint;
 import io.envoyproxy.envoy.config.endpoint.v3.LbEndpoint;
@@ -63,6 +66,7 @@ import io.envoyproxy.envoy.type.v3.TokenBucket;
 import io.envoyproxy.envoy.type.matcher.v3.StringMatcher;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -78,6 +82,8 @@ public class ConfigRenderer {
     public static final String AUTH_METADATA = "triedge.auth";
     public static final String TARGET_REGION_HEADER = "x-target-region";
     public static final String HOP_HEADER = "x-triedge-hop";
+    static final String READINESS_PATH = "/actuator/health/readiness";
+    static final int MANAGEMENT_PORT_OFFSET = 1000;
     static final int MAX_REQUEST_HEADERS_KB = 16;
     public static final String SERVED_BY_HEADER = "x-served-by-region";
 
@@ -97,8 +103,25 @@ public class ConfigRenderer {
     private final List<String> peerCidrs;
     private final @Nullable String tenantSourceAddress;
     private final @Nullable Tracing tracing;
+    private final Replicas replicas;
 
     public record Tracing(String host, int port, double samplingPercent) {
+    }
+
+    public record Replicas(List<Integer> sidecarPorts, Map<String, List<String>> system) {
+
+        public static final Replicas NONE = new Replicas(List.of(), Map.of());
+
+        public Replicas {
+            sidecarPorts = List.copyOf(sidecarPorts);
+            Map<String, List<String>> copy = new TreeMap<>();
+            system.forEach((backend, addresses) -> copy.put(backend, List.copyOf(addresses)));
+            system = Collections.unmodifiableMap(copy);
+        }
+
+        List<String> extra(String backend) {
+            return system.getOrDefault(backend, List.of());
+        }
     }
 
     public ConfigRenderer(String region, int listenerPort, String sidecarHost, int sidecarPort) {
@@ -123,6 +146,13 @@ public class ConfigRenderer {
     public ConfigRenderer(String region, int listenerPort, String sidecarHost, int sidecarPort,
             Map<String, String> remoteRegions, List<String> peerCidrs, @Nullable String tenantSourceAddress,
             @Nullable Tracing tracing) {
+        this(region, listenerPort, sidecarHost, sidecarPort, remoteRegions, peerCidrs, tenantSourceAddress, tracing,
+                Replicas.NONE);
+    }
+
+    public ConfigRenderer(String region, int listenerPort, String sidecarHost, int sidecarPort,
+            Map<String, String> remoteRegions, List<String> peerCidrs, @Nullable String tenantSourceAddress,
+            @Nullable Tracing tracing, Replicas replicas) {
         this.region = region;
         this.listenerPort = listenerPort;
         this.sidecarHost = sidecarHost;
@@ -134,6 +164,7 @@ public class ConfigRenderer {
                 ? null
                 : tenantSourceAddress;
         this.tracing = tracing;
+        this.replicas = replicas;
     }
 
     public EnvoyResources render(Collection<ActiveTenant> tenants, boolean inlineRoutes) {
@@ -152,7 +183,10 @@ public class ConfigRenderer {
                 continue;
             }
             for (TenantSpec.Backend backend : tenant.spec().backends()) {
-                Cluster cluster = backendCluster(clusterName(tenant.name(), backend.name()), backend.host(), backend.port());
+                List<String> extra = tenant.system() ? replicas.extra(backend.name()) : List.of();
+                Cluster cluster = extra.isEmpty()
+                        ? backendCluster(clusterName(tenant.name(), backend.name()), backend.host(), backend.port())
+                        : replicatedCluster(clusterName(tenant.name(), backend.name()), backend.address(), extra);
                 clusters.add(tenant.system() ? cluster : userCluster(cluster));
                 for (String remote : remoteRegionsOf(tenant)) {
                     clusters.add(backendCluster(clusterName(tenant.name(), backend.name()) + "." + remote,
@@ -179,6 +213,7 @@ public class ConfigRenderer {
                 .setName(ROUTE_CONFIGURATION)
                 .setValidateClusters(BoolValue.of(false))
                 .addResponseHeadersToAdd(servedBy(HeaderValueOption.HeaderAppendAction.ADD_IF_ABSENT));
+
         for (ActiveTenant tenant : tenants) {
             VirtualHost.Builder host = VirtualHost.newBuilder()
                     .setName("tenant." + tenant.name())
@@ -270,6 +305,11 @@ public class ConfigRenderer {
         RouteAction.Builder action = RouteAction.newBuilder()
                 .setCluster(cluster)
                 .setTimeout(route.timeoutSeconds() == null ? DEFAULT_TIMEOUT : seconds(route.timeoutSeconds()));
+        if (tenant.system() && !forwarded && !replicas.extra(route.backend()).isEmpty()) {
+            action.setRetryPolicy(io.envoyproxy.envoy.config.route.v3.RetryPolicy.newBuilder()
+                    .setRetryOn("connect-failure,refused-stream,reset-before-request")
+                    .setNumRetries(UInt32Value.of(2)));
+        }
         Route.Builder built = Route.newBuilder()
                 .setMatch(match)
                 .setRoute(action)
@@ -280,6 +320,7 @@ public class ConfigRenderer {
                     .setAppendAction(HeaderValueOption.HeaderAppendAction.OVERWRITE_IF_EXISTS_OR_ADD));
         } else {
             built.addResponseHeadersToAdd(servedBy(HeaderValueOption.HeaderAppendAction.OVERWRITE_IF_EXISTS_OR_ADD));
+            built.addRequestHeadersToRemove(HOP_HEADER);
         }
         if (route.rateLimit() != null) {
             built.putTypedPerFilterConfig(LOCAL_RATE_LIMIT, Any.pack(perClientLimit(route.rateLimit())));
@@ -372,14 +413,19 @@ public class ConfigRenderer {
         if (!peerCidrs.isEmpty()) {
             FilterChainMatch.Builder peers = FilterChainMatch.newBuilder();
             for (String cidr : peerCidrs) {
-                String[] parts = cidr.split("/", 2);
-                peers.addSourcePrefixRanges(CidrRange.newBuilder()
-                        .setAddressPrefix(parts[0])
-                        .setPrefixLen(UInt32Value.of(parts.length == 2 ? Integer.parseInt(parts[1]) : 32)));
+                peers.addSourcePrefixRanges(cidrRange(cidr));
             }
             listener.addFilterChains(filterChain(manager(inlineRoutes, 1)).toBuilder().setFilterChainMatch(peers));
         }
         return listener.build();
+    }
+
+    private static CidrRange cidrRange(String cidr) {
+        String[] parts = cidr.split("/", 2);
+        return CidrRange.newBuilder()
+                .setAddressPrefix(parts[0])
+                .setPrefixLen(UInt32Value.of(parts.length == 2 ? Integer.parseInt(parts[1]) : 32))
+                .build();
     }
 
     private static FilterChain filterChain(HttpConnectionManager manager) {
@@ -420,9 +466,7 @@ public class ConfigRenderer {
                         .setStatusOnError(HttpStatus.newBuilder().setCode(StatusCode.ServiceUnavailable))
                         .setClearRouteCache(true)
                         .addRouteMetadataContextNamespaces(AUTH_METADATA)
-                        .setGrpcService(GrpcService.newBuilder()
-                                .setEnvoyGrpc(GrpcService.EnvoyGrpc.newBuilder().setClusterName(SIDECAR_CLUSTER))
-                                .setTimeout(Duration.newBuilder().setNanos(250_000_000)))
+                        .setGrpcService(sidecarService())
                         .build())))
                 .addHttpFilters(HttpFilter.newBuilder()
                         .setName("envoy.filters.http.router")
@@ -449,11 +493,43 @@ public class ConfigRenderer {
                             .setAds(AggregatedConfigSource.getDefaultInstance())
                             .setResourceApiVersion(ApiVersion.V3)));
         }
+        if (trustedHops == 0 && !peerCidrs.isEmpty()) {
+            manager.addEarlyHeaderMutationExtensions(TypedExtensionConfig.newBuilder()
+                    .setName("envoy.http.early_header_mutation.header_mutation")
+                    .setTypedConfig(Any.pack(io.envoyproxy.envoy.extensions.http.early_header_mutation.header_mutation.v3
+                            .HeaderMutation.newBuilder()
+                            .addMutations(io.envoyproxy.envoy.config.common.mutation_rules.v3.HeaderMutation.newBuilder()
+                                    .setRemove(HOP_HEADER))
+                            .build())));
+        }
         return manager.build();
     }
 
+    private GrpcService sidecarService() {
+        GrpcService.Builder service = GrpcService.newBuilder()
+                .setEnvoyGrpc(GrpcService.EnvoyGrpc.newBuilder().setClusterName(SIDECAR_CLUSTER))
+                .setTimeout(Duration.newBuilder().setNanos(250_000_000));
+        if (sidecarPorts().size() > 1) {
+            service.setRetryPolicy(io.envoyproxy.envoy.config.core.v3.RetryPolicy.newBuilder()
+                    .setRetryOn("connect-failure,refused-stream,unavailable")
+                    .setNumRetries(UInt32Value.of(1)));
+        }
+        return service.build();
+    }
+
+    private List<Integer> sidecarPorts() {
+        return replicas.sidecarPorts().isEmpty() ? List.of(sidecarPort) : replicas.sidecarPorts();
+    }
+
     private Cluster sidecarCluster() {
-        return backendCluster(SIDECAR_CLUSTER, sidecarHost, sidecarPort).toBuilder()
+        List<LbEndpoint> endpoints = sidecarPorts().stream().map(port -> endpoint(sidecarHost, port, null)).toList();
+        Cluster.Builder sidecar = cluster(SIDECAR_CLUSTER, endpoints).toBuilder();
+        if (endpoints.size() > 1) {
+            sidecar.setOutlierDetection(fastEjection())
+                    .addHealthChecks(frequent(HealthCheck.newBuilder()
+                            .setGrpcHealthCheck(HealthCheck.GrpcHealthCheck.getDefaultInstance())));
+        }
+        return sidecar
                 .setCircuitBreakers(CircuitBreakers.newBuilder().addThresholds(CircuitBreakers.Thresholds.newBuilder()
                         .setMaxRequests(UInt32Value.of(SIDECAR_MAX_REQUESTS))
                         .setMaxPendingRequests(UInt32Value.of(SIDECAR_MAX_REQUESTS))))
@@ -476,6 +552,64 @@ public class ConfigRenderer {
     }
 
     private static Cluster backendCluster(String name, String host, int port) {
+        return cluster(name, List.of(endpoint(host, port, null)));
+    }
+
+    private static Cluster replicatedCluster(String name, String primary, List<String> extra) {
+        List<LbEndpoint> endpoints = new ArrayList<>();
+        for (String address : concat(primary, extra)) {
+            int colon = address.lastIndexOf(':');
+            String host = address.substring(0, colon);
+            int port = Integer.parseInt(address.substring(colon + 1));
+            endpoints.add(endpoint(host, port, port + MANAGEMENT_PORT_OFFSET));
+        }
+        return cluster(name, endpoints).toBuilder()
+                .addHealthChecks(frequent(HealthCheck.newBuilder()
+                        .setHttpHealthCheck(HealthCheck.HttpHealthCheck.newBuilder()
+                                .setPath(READINESS_PATH)
+                                .setCodecClientType(io.envoyproxy.envoy.type.v3.CodecClientType.HTTP1))))
+                .setOutlierDetection(fastEjection())
+                .build();
+    }
+
+    private static HealthCheck frequent(HealthCheck.Builder check) {
+        return check.setTimeout(seconds(1))
+                .setInterval(seconds(1))
+                .setNoTrafficInterval(seconds(1))
+                .setNoTrafficHealthyInterval(seconds(1))
+                .setUnhealthyThreshold(UInt32Value.of(1))
+                .setHealthyThreshold(UInt32Value.of(1))
+                .build();
+    }
+
+    private static List<String> concat(String first, List<String> rest) {
+        List<String> all = new ArrayList<>();
+        all.add(first);
+        all.addAll(rest);
+        return all;
+    }
+
+    private static OutlierDetection fastEjection() {
+        return OutlierDetection.newBuilder()
+                .setSplitExternalLocalOriginErrors(true)
+                .setConsecutiveLocalOriginFailure(UInt32Value.of(1))
+                .setConsecutiveGatewayFailure(UInt32Value.of(3))
+                .setInterval(seconds(1))
+                .setBaseEjectionTime(seconds(5))
+                .setMaxEjectionPercent(UInt32Value.of(50))
+                .build();
+    }
+
+    private static LbEndpoint endpoint(String host, int port, @Nullable Integer healthPort) {
+        Endpoint.Builder endpoint = Endpoint.newBuilder().setAddress(Address.newBuilder()
+                .setSocketAddress(SocketAddress.newBuilder().setAddress(host).setPortValue(port)));
+        if (healthPort != null) {
+            endpoint.setHealthCheckConfig(Endpoint.HealthCheckConfig.newBuilder().setPortValue(healthPort));
+        }
+        return LbEndpoint.newBuilder().setEndpoint(endpoint).build();
+    }
+
+    private static Cluster cluster(String name, List<LbEndpoint> endpoints) {
         return Cluster.newBuilder()
                 .setName(name)
                 .setPerConnectionBufferLimitBytes(UInt32Value.of(BUFFER_LIMIT_BYTES))
@@ -484,9 +618,7 @@ public class ConfigRenderer {
                 .setConnectTimeout(seconds(2))
                 .setLoadAssignment(ClusterLoadAssignment.newBuilder()
                         .setClusterName(name)
-                        .addEndpoints(LocalityLbEndpoints.newBuilder().addLbEndpoints(LbEndpoint.newBuilder()
-                                .setEndpoint(Endpoint.newBuilder().setAddress(Address.newBuilder()
-                                        .setSocketAddress(SocketAddress.newBuilder().setAddress(host).setPortValue(port)))))))
+                        .addEndpoints(LocalityLbEndpoints.newBuilder().addAllLbEndpoints(endpoints)))
                 .build();
     }
 

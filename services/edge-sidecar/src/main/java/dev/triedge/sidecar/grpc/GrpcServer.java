@@ -3,7 +3,9 @@ package dev.triedge.sidecar.grpc;
 import dev.triedge.sidecar.directory.IdentityDirectory;
 import io.grpc.BindableService;
 import io.grpc.Server;
+import io.grpc.health.v1.HealthCheckResponse;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
+import io.grpc.protobuf.services.HealthStatusManager;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
@@ -27,6 +29,8 @@ public class GrpcServer implements SmartLifecycle {
     private final int port;
     private final BindableService service;
     private final int threads;
+    private final Runnable warmUp;
+    private final HealthStatusManager health = new HealthStatusManager();
     private @Nullable Server server;
     private @Nullable ExecutorService executor;
 
@@ -35,21 +39,29 @@ public class GrpcServer implements SmartLifecycle {
     }
 
     public GrpcServer(String address, int port, BindableService service, int threads) {
+        this(address, port, service, threads, () -> { });
+    }
+
+    public GrpcServer(String address, int port, BindableService service, int threads, Runnable warmUp) {
         this.address = address;
         this.port = port;
         this.service = service;
         this.threads = threads;
+        this.warmUp = warmUp;
     }
 
     @Override
     public synchronized void start() {
+        warmUp.run();
         executor = Executors.newFixedThreadPool(threads, Thread.ofPlatform().name("ext-authz-", 0).daemon().factory());
         try {
             server = NettyServerBuilder.forAddress(new InetSocketAddress(address, port))
                     .addService(service)
+                    .addService(health.getHealthService())
                     .executor(executor)
                     .build()
                     .start();
+            health.setStatus("", HealthCheckResponse.ServingStatus.SERVING);
             log.info("ext_authz gRPC server listening on {}:{} with {} threads", address, server.getPort(), threads);
         } catch (IOException e) {
             executor.shutdownNow();
@@ -58,8 +70,13 @@ public class GrpcServer implements SmartLifecycle {
         }
     }
 
+    public void refuseTraffic() {
+        health.setStatus("", HealthCheckResponse.ServingStatus.NOT_SERVING);
+    }
+
     @Override
     public synchronized void stop() {
+        health.enterTerminalState();
         if (server != null) {
             server.shutdown();
             try {

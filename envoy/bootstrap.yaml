@@ -71,6 +71,7 @@ static_resources:
                     socket_address: { address: 127.0.0.1, port_value: 9901 }
     - name: xds
       type: STRICT_DNS
+      dns_lookup_family: V4_ONLY
       connect_timeout: 1s
       close_connections_on_host_health_failure: true
       typed_extension_protocol_options:

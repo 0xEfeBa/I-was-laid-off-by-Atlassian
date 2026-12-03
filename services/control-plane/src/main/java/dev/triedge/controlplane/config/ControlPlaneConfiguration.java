@@ -59,7 +59,8 @@ public class ControlPlaneConfiguration {
     ConfigRenderer configRenderer(ClusterProperties clusters, ControlPlaneProperties properties) {
         return new ConfigRenderer(clusters.region(), properties.listenerPort(), properties.sidecarHost(),
                 properties.sidecarPort(), properties.remoteRegions(), properties.peerCidrs(),
-                properties.tenantSourceAddress(), tracing(properties));
+                properties.tenantSourceAddress(), tracing(properties),
+                new ConfigRenderer.Replicas(properties.sidecarPorts(), properties.systemReplicas()));
     }
 
     @Bean

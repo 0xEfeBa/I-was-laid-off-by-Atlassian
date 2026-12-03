@@ -5,8 +5,11 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 final class RemoteRegions implements Regions {
 
@@ -16,19 +19,31 @@ final class RemoteRegions implements Regions {
 
     private final String everyMember;
     private final String survivors;
+    private final String lost;
     private final String password;
     private final List<String> killCommand;
     private long lostAt;
 
-    private RemoteRegions(String eu, String us, String ap, String password, List<String> killCommand) {
-        this.everyMember = String.join(",", eu, us, ap);
-        this.survivors = String.join(",", us, ap);
+    private RemoteRegions(Map<String, String> members, String lost, String password, List<String> killCommand) {
+        if (!members.containsKey(lost)) {
+            throw new IllegalArgumentException("Cannot lose unknown region " + lost);
+        }
+        this.everyMember = String.join(",", members.values());
+        this.survivors = members.entrySet().stream()
+                .filter(member -> !member.getKey().equals(lost))
+                .map(Map.Entry::getValue)
+                .collect(Collectors.joining(","));
+        this.lost = lost;
         this.password = password;
         this.killCommand = killCommand;
     }
 
     static RemoteRegions fromSystemProperties() {
-        return new RemoteRegions(property("eu"), property("us"), property("ap"), property("password"),
+        Map<String, String> members = new LinkedHashMap<>();
+        for (String region : List.of("eu", "us", "ap")) {
+            members.put(region, property(region));
+        }
+        return new RemoteRegions(members, System.getProperty(PREFIX + "lose", "eu"), property("password"),
                 List.of(property("kill").split(" ")));
     }
 
@@ -60,8 +75,8 @@ final class RemoteRegions implements Regions {
         while (System.nanoTime() < deadline) {
             try {
                 Connection promoted = connect(survivors);
-                System.out.printf("a new primary took over %d seconds after eu went down%n",
-                        Duration.ofNanos(System.nanoTime() - lostAt).toSeconds());
+                System.out.printf("a new primary took over %d seconds after %s went down%n",
+                        Duration.ofNanos(System.nanoTime() - lostAt).toSeconds(), lost);
                 return promoted;
             } catch (SQLException e) {
                 last = e;

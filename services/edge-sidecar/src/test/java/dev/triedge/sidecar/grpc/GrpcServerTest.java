@@ -1,5 +1,8 @@
 package dev.triedge.sidecar.grpc;
 
+import io.grpc.health.v1.HealthCheckRequest;
+import io.grpc.health.v1.HealthCheckResponse;
+import io.grpc.health.v1.HealthGrpc;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.common.util.concurrent.ListenableFuture;
@@ -50,6 +53,21 @@ class GrpcServerTest {
             channel.shutdownNow();
         }
         server.stop();
+    }
+
+    @Test
+    void healthTurnsToNotServingWhenTheSidecarDrains() {
+        server.start();
+        channel = NettyChannelBuilder.forAddress("127.0.0.1", server.port()).usePlaintext().build();
+        HealthGrpc.HealthBlockingStub health = HealthGrpc.newBlockingStub(channel);
+
+        assertThat(health.check(HealthCheckRequest.getDefaultInstance()).getStatus())
+                .isEqualTo(HealthCheckResponse.ServingStatus.SERVING);
+
+        server.refuseTraffic();
+
+        assertThat(health.check(HealthCheckRequest.getDefaultInstance()).getStatus())
+                .isEqualTo(HealthCheckResponse.ServingStatus.NOT_SERVING);
     }
 
     @Test

@@ -24,3 +24,4 @@ playwright-report/
 !.env.example
 
 deploy/hetzner/.state/
+deploy/hetzner/.state-local/

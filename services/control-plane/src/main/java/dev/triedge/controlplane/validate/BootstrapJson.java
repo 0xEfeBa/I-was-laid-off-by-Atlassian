@@ -23,6 +23,8 @@ public final class BootstrapJson {
                     .add(Router.getDescriptor())
                     .add(HttpProtocolOptions.getDescriptor())
                     .add(OpenTelemetryConfig.getDescriptor())
+                    .add(io.envoyproxy.envoy.extensions.http.early_header_mutation.header_mutation.v3.HeaderMutation
+                            .getDescriptor())
                     .build())
             .omittingInsignificantWhitespace();
 

@@ -4,17 +4,26 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
 
-STATE=.state
+PROVIDER=${PROVIDER:-hcloud}
+STATE=${STATE:-.state}
+if [[ "$STATE" != /* ]]; then
+  STATE="$PWD/$STATE"
+fi
+OBSERVABILITY=${OBSERVABILITY:-yes}
 PROJECT=tri-edge
 REGIONS="eu us ap"
-NODES="$REGIONS obs"
+if [[ "$OBSERVABILITY" == yes ]]; then
+  NODES="$REGIONS obs"
+else
+  NODES="$REGIONS"
+fi
 REMOTE_DIR=/opt/tri-edge
 TENANT_SOURCE=10.99.0.1
 SAMPLE_BACKEND=127.0.0.1:8180
 IMAGES=${IMAGES:-ghcr.io/0xefeba/tri-edge}
 VERSION=${VERSION:-}
 RELEASE_WORKFLOW=https://github.com/0xEfeBa/I-was-laid-off-by-Atlassian/.github/workflows/release.yml@refs/heads/main
-APP_SERVICES="control-plane control-plane-2 identity broker edge-sidecar echo"
+APP_SERVICES="control-plane control-plane-2 identity identity-2 broker broker-2 edge-sidecar edge-sidecar-2 echo"
 SSH_OPTS=(-i "$STATE/id_ed25519" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$STATE/known_hosts"
   -o ConnectTimeout=10 -o ServerAliveInterval=15 -o LogLevel=ERROR)
 
@@ -34,11 +43,51 @@ tunnel_port() {
   case $1 in eu) echo 15431 ;; us) echo 25431 ;; ap) echo 35431 ;; esac
 }
 
-require_token() {
+provider_check() {
   if [[ -z "${HCLOUD_TOKEN:-}" ]]; then
     echo "Set HCLOUD_TOKEN to a Hetzner Cloud API token first" >&2
     exit 1
   fi
+}
+
+provider_create() {
+  hcloud ssh-key describe "$PROJECT" >/dev/null 2>&1 \
+    || hcloud ssh-key create --name "$PROJECT" --public-key-from-file "$STATE/id_ed25519.pub" --label project="$PROJECT" >/dev/null
+  hcloud firewall describe "$PROJECT" >/dev/null 2>&1 \
+    || hcloud firewall create --name "$PROJECT" --label project="$PROJECT" >/dev/null
+  create_servers
+  firewall_rules > "$STATE/firewall.json"
+  hcloud firewall replace-rules "$PROJECT" --rules-file "$STATE/firewall.json" >/dev/null
+}
+
+provider_poweroff_command() {
+  echo "hcloud server poweroff $PROJECT-$1"
+}
+
+provider_poweron() {
+  hcloud server poweron "$PROJECT-$1" >/dev/null
+}
+
+provider_list() {
+  hcloud server list -l project="$PROJECT"
+}
+
+provider_delete() {
+  for region in $NODES; do
+    hcloud server delete "$PROJECT-$region" >/dev/null 2>&1 &
+  done
+  wait
+  hcloud firewall delete "$PROJECT" >/dev/null 2>&1 || true
+  hcloud ssh-key delete "$PROJECT" >/dev/null 2>&1 || true
+}
+
+others_than() {
+  local node
+  for node in $NODES; do
+    if [[ "$node" != "$1" ]]; then
+      echo "$node"
+    fi
+  done
 }
 
 public_ip() {
@@ -88,7 +137,7 @@ import json, sys
 wanted = set(sys.argv[1:])
 best = None
 for t in json.load(sys.stdin):
-    if t.get("deprecation") or t.get("architecture") != "x86" or t["cores"] < 2 or t["memory"] < 4:
+    if t.get("deprecation") or t.get("architecture") != "x86" or t["cores"] < 2 or t["memory"] < 8:
         continue
     prices = {p["location"]: float(p["price_hourly"]["gross"]) for p in t["prices"]}
     retired = {l["name"] for l in t.get("locations", []) if l.get("deprecation")}
@@ -98,23 +147,39 @@ for t in json.load(sys.stdin):
     if best is None or cost < best[0]:
         best = (cost, t["name"])
 if best is None:
-    sys.exit("No server type with 2+ cores and 4+ GB is sold in all of " + ", ".join(sorted(wanted)))
+    sys.exit("No server type with 2+ cores and 8+ GB is sold in all of " + ", ".join(sorted(wanted)))
 print(best[1])
 ' "$@"
 }
 
 firewall_rules() {
-  python3 - "$(public_ip eu)" "$(public_ip us)" "$(public_ip ap)" "$(public_ip obs)" <<'PY'
+  python3 - "${EDGE_CLIENTS:-}" "$(public_ip eu)" "$(public_ip us)" "$(public_ip ap)" "$(public_ip obs)" <<'PY'
 import json, sys
-servers = [ip + "/32" for ip in sys.argv[1:]]
+clients = [c for c in sys.argv[1].split(",") if c]
+servers = [ip + "/32" for ip in sys.argv[2:]]
 anywhere = ["0.0.0.0/0", "::/0"]
-print(json.dumps([
+rules = [
     {"direction": "in", "protocol": "tcp", "port": "22", "source_ips": anywhere},
-    {"direction": "in", "protocol": "tcp", "port": "8080", "source_ips": anywhere},
     {"direction": "in", "protocol": "udp", "port": "51820", "source_ips": servers},
     {"direction": "in", "protocol": "icmp", "source_ips": servers},
-]))
+]
+if clients:
+    rules.append({"direction": "in", "protocol": "tcp", "port": "8080", "source_ips": clients})
+print(json.dumps(rules))
 PY
+}
+
+open_edge() {
+  if [[ "$PROVIDER" != hcloud ]]; then
+    return
+  fi
+  local clients=${EDGE_CLIENTS:-}
+  if [[ -z "$clients" ]]; then
+    clients="$(remote eu 'echo ${SSH_CLIENT%% *}')/32"
+  fi
+  EDGE_CLIENTS=$clients firewall_rules > "$STATE/firewall.json"
+  hcloud firewall replace-rules "$PROJECT" --rules-file "$STATE/firewall.json" >/dev/null
+  echo "The edge (8080) is open only to $clients"
 }
 
 new_secret() {
@@ -173,7 +238,7 @@ wait_for_server() {
     fi
     sleep 5
   done
-  remote "$region" "cloud-init status --wait >/dev/null"
+  remote "$region" "cloud-init status --wait >/dev/null || test \$? -eq 2"
   echo "$region is up ($(public_ip "$region"))"
 }
 
@@ -193,7 +258,7 @@ setup_wireguard() {
       done
     } | remote "$region" "umask 077; cat > /etc/wireguard/wg0.conf && systemctl enable wg-quick@wg0 >/dev/null 2>&1 && systemctl restart wg-quick@wg0"
   done
-  for peer in us ap obs; do
+  for peer in $(others_than eu); do
     remote eu "ping -c 1 -W 5 $(wg_ip "$peer") >/dev/null" || { echo "WireGuard tunnel to $peer is not up" >&2; exit 1; }
   done
   echo "WireGuard mesh is up"
@@ -204,7 +269,7 @@ setup_tenant_egress() {
   remote "$region" "mkdir -p /etc/triedge && umask 077 && cat > /etc/triedge/tenant-egress.env" <<EOF
 TENANT_SOURCE=$TENANT_SOURCE
 TENANT_ALLOW=$SAMPLE_BACKEND
-SERVER_IPS=$(public_ip eu) $(public_ip us) $(public_ip ap) $(public_ip obs)
+SERVER_IPS=$(for node in $NODES; do public_ip "$node"; done | xargs)
 EOF
   remote "$region" "cat > /usr/local/sbin/triedge-tenant-egress && chmod 755 /usr/local/sbin/triedge-tenant-egress" < tenant-egress.sh
   remote "$region" "cat > /etc/systemd/system/triedge-tenant-egress.service" < tenant-egress.service
@@ -220,7 +285,7 @@ bundle() {
     jars=(services/identity/build/libs/app.jar services/edge-sidecar/build/libs/app.jar \
       services/broker/build/libs/app.jar services/control-plane/build/libs/app.jar services/echo/build/libs/app.jar)
   fi
-  tar -czf "$STATE/bundle.tgz" -C "$ROOT" docker db deploy/system-tenants envoy/bootstrap.yaml \
+  COPYFILE_DISABLE=1 tar -czf "$STATE/bundle.tgz" -C "$ROOT" docker db deploy/system-tenants envoy/bootstrap.yaml \
     deploy/etcd-auth.sh deploy/hetzner/patroni.Dockerfile deploy/hetzner/patroni.yml \
     deploy/hetzner/region.compose.yaml deploy/hetzner/obs.compose.yaml deploy/hetzner/prometheus.yml observability \
     ${jars[@]+"${jars[@]}"}
@@ -231,11 +296,11 @@ distribute() {
   scp -q "${SSH_OPTS[@]}" "$STATE/bundle.tgz" "root@$(public_ip eu):/opt/bundle.tgz"
   remote eu "(timeout 600 python3 -m http.server 8099 --bind $(wg_ip eu) --directory /opt >/dev/null 2>&1 &)"
   sleep 2
-  for region in us ap obs; do
+  for region in $(others_than eu); do
     remote "$region" "curl -fsS -o /opt/bundle.tgz http://$(wg_ip eu):8099/bundle.tgz" &
   done
   wait
-  remote eu "pkill -f 'http.server 8099' || true"
+  remote eu "pkill -f 'http[.]server 8099' || true"
   for region in $NODES; do
     remote "$region" "rm -rf $REMOTE_DIR && mkdir -p $REMOTE_DIR && tar -xzf /opt/bundle.tgz -C $REMOTE_DIR"
   done
@@ -275,7 +340,7 @@ build_images() {
     dc "$1" "pull --quiet"
     echo "Images $VERSION pulled in $1"
   else
-    dc "$1" "build --quiet"
+    dc "$1" "build --quiet db-eu identity edge-sidecar broker control-plane echo"
     echo "Images built in $1"
   fi
 }
@@ -386,11 +451,18 @@ SQL
 }
 
 start_apps() {
-  dc "$1" "up -d identity edge-sidecar broker control-plane control-plane-2 echo envoy alloy \
-    postgres-exporter-eu postgres-exporter-us postgres-exporter-ap" >/dev/null 2>&1
+  local services="identity identity-2 edge-sidecar edge-sidecar-2 broker broker-2 control-plane control-plane-2 echo envoy"
+  if [[ "$OBSERVABILITY" == yes ]]; then
+    services="$services alloy postgres-exporter-eu postgres-exporter-us postgres-exporter-ap"
+  fi
+  dc "$1" "up -d $services" >/dev/null 2>&1
 }
 
 start_observability() {
+  if [[ "$OBSERVABILITY" != yes ]]; then
+    echo "Observability is turned off"
+    return
+  fi
   remote obs "cd $REMOTE_DIR && SELF=$(wg_ip obs) docker compose --project-directory . -f deploy/hetzner/obs.compose.yaml up -d" >/dev/null 2>&1
   for _ in $(seq 1 60); do
     if remote obs "curl -fs -o /dev/null http://127.0.0.1:3000/api/health"; then
@@ -422,17 +494,12 @@ wait_for_gateway() {
 }
 
 up() {
-  require_token
+  provider_check
   prepare_state
-  hcloud ssh-key describe "$PROJECT" >/dev/null 2>&1 \
-    || hcloud ssh-key create --name "$PROJECT" --public-key-from-file "$STATE/id_ed25519.pub" --label project="$PROJECT" >/dev/null
-  hcloud firewall describe "$PROJECT" >/dev/null 2>&1 \
-    || hcloud firewall create --name "$PROJECT" --label project="$PROJECT" >/dev/null
-  create_servers
-  firewall_rules > "$STATE/firewall.json"
-  hcloud firewall replace-rules "$PROJECT" --rules-file "$STATE/firewall.json" >/dev/null
+  provider_create
   bundle
   each_of "$NODES" wait_for_server
+  open_edge
   setup_wireguard
   each setup_tenant_egress
   distribute
@@ -454,7 +521,7 @@ up() {
 }
 
 measure() {
-  require_token
+  provider_check
   for peer in us ap; do
     echo "eu -> $peer round trip: $(remote eu "ping -c 5 -q $(wg_ip "$peer") | tail -1 | cut -d/ -f5") ms"
   done
@@ -483,52 +550,132 @@ close_tunnels() {
   done
 }
 
+region_arg() {
+  local region=${1:-eu}
+  if [[ " $REGIONS " != *" $region "* ]]; then
+    echo "Unknown region '$region'; use one of: $REGIONS" >&2
+    exit 1
+  fi
+  echo "$region"
+}
+
 test_db() {
-  require_token
-  psql_on eu postgres <<< "CREATE TABLE IF NOT EXISTS writes (id bigint PRIMARY KEY); TRUNCATE writes;" >/dev/null
+  provider_check
+  local lost
+  lost=$(region_arg "${1:-}")
+  psql_on "$lost" postgres <<< "CREATE TABLE IF NOT EXISTS writes (id bigint PRIMARY KEY); TRUNCATE writes;" >/dev/null
   trap close_tunnels EXIT
   for region in $REGIONS; do
     ssh "${SSH_OPTS[@]}" -f -N -M -S "$STATE/tunnel-$region" -o ExitOnForwardFailure=yes \
-      -L "$(tunnel_port "$region"):127.0.0.1:5431" "root@$(public_ip "$region")"
+      -L "$(tunnel_port "$region"):127.0.0.1:$(pg_port "$lost")" "root@$(public_ip "$region")"
   done
   (cd "$ROOT" && ./gradlew :tests:region-loss:test --tests '*RemoteRegionLossIT' --rerun \
     -Ptriedge.remote.eu="127.0.0.1:$(tunnel_port eu)" \
     -Ptriedge.remote.us="127.0.0.1:$(tunnel_port us)" \
     -Ptriedge.remote.ap="127.0.0.1:$(tunnel_port ap)" \
     -Ptriedge.remote.password="$(secret postgres)" \
-    -Ptriedge.remote.kill="hcloud server poweroff $PROJECT-eu")
-  echo "eu is powered off. Run deploy/hetzner/regions.sh heal to bring it back."
+    -Ptriedge.remote.lose="$lost" \
+    -Ptriedge.remote.kill="$(provider_poweroff_command "$lost")")
+  echo "$lost is powered off. Run deploy/hetzner/regions.sh heal $lost to bring it back."
 }
 
 test_apps() {
-  require_token
+  provider_check
+  local lost
+  lost=$(region_arg "${1:-}")
   (cd "$ROOT/tests/e2e" && EU_URL="http://$(public_ip eu):8080" US_URL="http://$(public_ip us):8080" \
-    AP_URL="http://$(public_ip ap):8080" KILL_COMMAND="hcloud server poweroff $PROJECT-eu" \
+    AP_URL="http://$(public_ip ap):8080" LOSE="$lost" KILL_COMMAND="$(provider_poweroff_command "$lost")" \
     pnpm exec playwright test -c playwright.regions.config.ts)
-  echo "eu is powered off. Run deploy/hetzner/regions.sh heal to bring it back."
+  echo "$lost is powered off. Run deploy/hetzner/regions.sh heal $lost to bring it back."
+}
+
+any_up() {
+  local region
+  for region in $REGIONS; do
+    if remote "$region" true 2>/dev/null; then
+      echo "$region"
+      return
+    fi
+  done
+  echo "No region answers over SSH" >&2
+  exit 1
+}
+
+member_state() {
+  local observer=$1 cluster=$2 member=$3
+  dc "$observer" "exec -T db-$cluster /opt/patroni/bin/patronictl -c /etc/patroni.yml list -f json" 2>/dev/null \
+    | python3 -c '
+import json, sys
+try:
+    members = json.load(sys.stdin)
+except ValueError:
+    members = []
+print(next((m["Role"] + "/" + m["State"] for m in members if m["Member"] == sys.argv[1]), ""))' "$member" || true
+}
+
+restore_home_leaders() {
+  local observer cluster state
+  observer=$(any_up)
+  for cluster in $REGIONS; do
+    state=""
+    for _ in $(seq 1 60); do
+      state=$(member_state "$observer" "$cluster" "$cluster-$cluster")
+      if [[ "$state" =~ ^(Leader/running|.*/streaming)$ ]]; then
+        break
+      fi
+      sleep 5
+    done
+    if [[ "$state" != Leader/running ]]; then
+      if [[ "$state" != */streaming ]]; then
+        echo "$cluster-$cluster is '$state' and cannot lead cluster $cluster again; see deploy/hetzner/regions.sh logs $cluster" >&2
+        exit 1
+      fi
+      dc "$observer" "exec -T db-$cluster /opt/patroni/bin/patronictl -c /etc/patroni.yml switchover $cluster --candidate $cluster-$cluster --force" >/dev/null
+      for _ in $(seq 1 30); do
+        state=$(member_state "$observer" "$cluster" "$cluster-$cluster")
+        if [[ "$state" == Leader/running ]]; then
+          break
+        fi
+        sleep 2
+      done
+      if [[ "$state" != Leader/running ]]; then
+        echo "The switchover of cluster $cluster back to $cluster-$cluster did not finish: $state" >&2
+        exit 1
+      fi
+    fi
+  done
+  for cluster in $REGIONS; do
+    wait_for_replicas "$cluster"
+  done
+}
+
+provider_settle() {
+  true
 }
 
 heal() {
-  require_token
-  hcloud server poweron "$PROJECT-eu" >/dev/null
-  wait_for_server eu
-  for _ in $(seq 1 60); do
-    if remote us "curl -fs http://$(wg_ip us):$(rest_port us)/cluster" >/dev/null 2>&1 \
-      && [[ "$(dc us "exec -T db-eu /opt/patroni/bin/patronictl -c /etc/patroni.yml list -f json" | python3 -c '
-import json, sys
-print(next((m["State"] for m in json.load(sys.stdin) if m["Member"] == "eu-eu"), ""))')" == "streaming" ]]; then
-      break
-    fi
-    sleep 5
+  provider_check
+  local regions=${*:-eu} region
+  for region in $regions; do
+    region_arg "$region" >/dev/null
   done
-  dc us "exec -T db-eu /opt/patroni/bin/patronictl -c /etc/patroni.yml switchover eu --candidate eu-eu --force" >/dev/null
-  wait_for_gateway eu
+  for region in $regions; do
+    provider_poweron "$region"
+  done
+  for region in $regions; do
+    wait_for_server "$region"
+  done
+  provider_settle
+  restore_home_leaders
+  for region in $regions; do
+    wait_for_gateway "$region"
+  done
   status
 }
 
 status() {
-  require_token
-  hcloud server list -l project="$PROJECT"
+  provider_check
+  provider_list
   local region
   for region in us ap eu; do
     if remote "$region" true 2>/dev/null; then
@@ -541,7 +688,7 @@ status() {
 }
 
 logs() {
-  require_token
+  provider_check
   if [[ "${1:-}" == obs ]]; then
     remote obs "cd $REMOTE_DIR && SELF=$(wg_ip obs) docker compose --project-directory . -f deploy/hetzner/obs.compose.yaml logs --tail 100 ${2:-}"
     return
@@ -550,8 +697,9 @@ logs() {
 }
 
 management_port() {
-  case $1 in control-plane) echo 9100 ;; control-plane-2) echo 9101 ;; broker) echo 9110 ;;
-    edge-sidecar) echo 9120 ;; identity) echo 9130 ;; echo) echo 9180 ;; esac
+  case $1 in control-plane) echo 9100 ;; control-plane-2) echo 9101 ;; broker) echo 9110 ;; broker-2) echo 9111 ;;
+    edge-sidecar) echo 9120 ;; edge-sidecar-2) echo 9121 ;; identity) echo 9130 ;; identity-2) echo 9131 ;;
+    echo) echo 9180 ;; esac
 }
 
 wait_healthy() {
@@ -581,7 +729,7 @@ verify_images() {
 }
 
 deploy() {
-  require_token
+  provider_check
   VERSION=${1:?Usage: deploy/hetzner/regions.sh deploy <commit sha>}
   verify_images
   for cluster in $REGIONS; do
@@ -600,11 +748,18 @@ deploy() {
   done
 }
 
+load() {
+  provider_check
+  remote us "docker run --rm -i --network host -e GATEWAY_URL=http://127.0.0.1:8080 -e RATE=${RATE:-50} \
+    -e DURATION=${DURATION:-1m} grafana/k6:1.3.0 run -" < "$ROOT/tests/load/gateway.js"
+}
+
 exposed() {
-  require_token
+  provider_check
   local region open found=0
   for region in $NODES; do
-    open=$(remote "$region" "ss -Htlnu" | awk '{print $1 " " $5}' \
+    open=$(remote "$region" "ss -Htlnup" | grep -v '"systemd-timesyn"' | awk '{print $1 " " $5}' \
+      | grep -Ev '^udp .*%[a-z0-9]+:68$' \
       | grep -Ev ' (\[::1\]|(\[::ffff:)?(127\.[0-9.]+|10\.66\.0\.[0-9]+|10\.99\.0\.1)(%[a-z0-9]+)?\]?):[0-9]+$' \
       | grep -Ev '^tcp .*:(22|8080|9902)$|^udp .*:51820$' || true)
     if [[ -n "$open" ]]; then
@@ -620,28 +775,33 @@ exposed() {
 }
 
 down() {
-  require_token
-  for region in $NODES; do
-    hcloud server delete "$PROJECT-$region" >/dev/null 2>&1 &
-  done
-  wait
-  hcloud firewall delete "$PROJECT" >/dev/null 2>&1 || true
-  hcloud ssh-key delete "$PROJECT" >/dev/null 2>&1 || true
+  provider_check
+  provider_delete
   rm -rf "$STATE"
-  hcloud server list -l project="$PROJECT"
+  provider_list
 }
+
+if [[ "$PROVIDER" != hcloud ]]; then
+  source "$ROOT/deploy/local/$PROVIDER.sh"
+fi
+
+if [[ "${REGIONS_LIBRARY:-no}" == yes ]]; then
+  return 0
+fi
 
 case "${1:-}" in
   up) up ;;
   measure) measure ;;
-  test-db) test_db ;;
-  test) test_apps ;;
-  heal) heal ;;
+  test-db) shift; test_db "$@" ;;
+  test) shift; test_apps "$@" ;;
+  heal) shift; heal "$@" ;;
   status) status ;;
   logs) shift; logs "$@" ;;
   grafana) grafana ;;
   exposed) exposed ;;
+  open-edge) provider_check; open_edge ;;
+  load) load ;;
   deploy) shift; deploy "$@" ;;
   down) down ;;
-  *) echo "Usage: deploy/hetzner/regions.sh {up|deploy <commit sha>|measure|test-db|test|heal|status|logs [region] [service]|grafana|exposed|down}" >&2; exit 1 ;;
+  *) echo "Usage: deploy/hetzner/regions.sh {up|deploy <commit sha>|measure|test-db [region]|test [region]|heal [region...]|status|logs [region] [service]|grafana|exposed|open-edge|load|down}" >&2; exit 1 ;;
 esac

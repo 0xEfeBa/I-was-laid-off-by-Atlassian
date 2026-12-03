@@ -38,7 +38,15 @@ public class EtcdClient {
     }
 
     public Optional<String> get(String key) {
-        RangeResponse response = call(RANGE, Map.of("key", encode(key)), RangeResponse.class);
+        return get(key, Map.of("key", encode(key)));
+    }
+
+    public Optional<String> getFromLocalMember(String key) {
+        return get(key, Map.of("key", encode(key), "serializable", true));
+    }
+
+    private Optional<String> get(String key, Map<String, Object> request) {
+        RangeResponse response = call(RANGE, request, RangeResponse.class);
         if (response == null || response.kvs() == null || response.kvs().isEmpty()) {
             return Optional.empty();
         }

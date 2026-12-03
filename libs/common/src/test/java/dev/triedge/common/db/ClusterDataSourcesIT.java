@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zaxxer.hikari.HikariDataSource;
 import dev.triedge.common.testing.TestDatabase;
+import java.sql.Connection;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -39,6 +40,19 @@ class ClusterDataSourcesIT {
     }
 
     @Test
+    void aSilentHostAtTheFrontOfTheListDoesNotHideTheOthers() {
+        ClusterConnection base = TestDatabase.connection(1);
+        String url = base.url().replace("jdbc:postgresql://", "jdbc:postgresql://10.255.255.1:5432,");
+        ClusterConnection behindADeadHost = new ClusterConnection(url, base.username(), base.password(), 1);
+
+        try (ClusterDataSources dataSources = new ClusterDataSources(Map.of("eu", behindADeadHost))) {
+            long started = System.nanoTime();
+            assertThat(dataSources.jdbc("eu").sql("SELECT 1").query(Integer.class).single()).isEqualTo(1);
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(4));
+        }
+    }
+
+    @Test
     void queriesThatHangAreCutOff() {
         ClusterConnection base = TestDatabase.connection(1);
         String url = base.url() + (base.url().contains("?") ? "&" : "?") + "socketTimeout=1";
@@ -58,9 +72,21 @@ class ClusterDataSourcesIT {
             HikariDataSource pool = (HikariDataSource) dataSources.dataSource("eu");
 
             assertThat(pool.getConnectionTimeout()).isEqualTo(5_000);
+            assertThat(pool.getValidationTimeout()).isEqualTo(1_000);
+            assertThat(pool.getKeepaliveTime()).isEqualTo(30_000);
             assertThat(pool.getDataSourceProperties())
-                    .containsEntry("connectTimeout", 5)
-                    .containsEntry("socketTimeout", 30);
+                    .containsEntry("connectTimeout", "2")
+                    .containsEntry("socketTimeout", "10")
+                    .containsEntry("tcpKeepAlive", "true")
+                    .containsEntry("hostRecheckSeconds", "2");
+        }
+    }
+
+    @Test
+    void theDriverReallyUsesTheTimeouts() throws Exception {
+        try (ClusterDataSources dataSources = new ClusterDataSources(Map.of("eu", TestDatabase.connection(1)));
+                Connection connection = dataSources.dataSource("eu").getConnection()) {
+            assertThat(connection.getNetworkTimeout()).isEqualTo(10_000);
         }
     }
 

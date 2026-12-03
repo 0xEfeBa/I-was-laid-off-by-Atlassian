@@ -1,0 +1,44 @@
+minimumLimaVersion: 2.0.0
+
+base:
+- template:_images/ubuntu-24.04
+
+vmType: vz
+mounts: []
+containerd:
+  system: false
+  user: false
+
+networks:
+- lima: shared
+
+provision:
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux
+    export DEBIAN_FRONTEND=noninteractive
+    if ! command -v docker >/dev/null || ! command -v wg >/dev/null; then
+      apt-get update
+      apt-get install -y docker.io docker-compose-v2 wireguard
+    fi
+    if ! modprobe sch_netem; then
+      apt-get install -y "linux-modules-extra-$(uname -r)"
+      modprobe sch_netem
+    fi
+    systemctl enable --now docker
+    mkdir -p /etc/systemd/resolved.conf.d
+    printf '[Resolve]\nMulticastDNS=no\n' > /etc/systemd/resolved.conf.d/no-mdns.conf
+    for link in $(ls /sys/class/net); do resolvectl mdns "$link" no 2>/dev/null || true; done
+    systemctl restart systemd-resolved
+    install -d -m 700 /root/.ssh
+    grep -qxF "@KEY@" /root/.ssh/authorized_keys 2>/dev/null || echo "@KEY@" >> /root/.ssh/authorized_keys
+    chmod 600 /root/.ssh/authorized_keys
+
+probes:
+- description: docker and wireguard are installed
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    timeout 600 bash -c 'until command -v docker >/dev/null && command -v wg >/dev/null && systemctl is-active --quiet docker; do sleep 3; done'
+  hint: See /var/log/cloud-init-output.log in the guest

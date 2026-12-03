@@ -19,7 +19,7 @@ public record SidecarProperties(
         @Nullable String hookSourceAddress,
         @Nullable String etcdUrl,
         @DefaultValue("/triedge/db") String leaderNamespace,
-        @DefaultValue("PT1S") Duration leaderCacheTtl,
+        @DefaultValue("PT1S") Duration leaderRefreshInterval,
         @DefaultValue("PT2S") Duration jwksTimeout,
         @DefaultValue("PT2S") Duration etcdTimeout,
         @DefaultValue("128") int grpcThreads,

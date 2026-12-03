@@ -72,8 +72,13 @@ class JobQueueIT {
             List<Future<?>> workers = new ArrayList<>();
             for (int w = 0; w < 8; w++) {
                 workers.add(executor.submit(() -> {
-                    Optional<Job> job;
-                    while ((job = queue.claim(QUEUE)).isPresent()) {
+                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(50);
+                    while (processed.size() < jobs && System.nanoTime() < deadline) {
+                        Optional<Job> job = queue.claim(QUEUE);
+                        if (job.isEmpty()) {
+                            Thread.onSpinWait();
+                            continue;
+                        }
                         processed.computeIfAbsent(job.get().id(), id -> new AtomicInteger()).incrementAndGet();
                         assertThat(queue.complete(job.get())).isTrue();
                     }

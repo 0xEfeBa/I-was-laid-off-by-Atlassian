@@ -1,5 +1,6 @@
 package dev.triedge.common.autoconfigure;
 
+import dev.triedge.common.web.DrainOnShutdown;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.triedge.common.tracing.RequestsOnlySampler;
@@ -23,6 +24,14 @@ class CommonWebAutoConfigurationTest {
     @Test
     void registersProblemDetailsAdviceInWebApps() {
         webRunner.run(context -> assertThat(context).hasSingleBean(ProblemDetailsAdvice.class));
+    }
+
+    @Test
+    void webAppsDrainTrafficBeforeStopping() {
+        webRunner.withPropertyValues("triedge.shutdown.drain=250ms").run(context -> {
+            assertThat(context).hasSingleBean(DrainOnShutdown.class);
+            assertThat(context.getBean(DrainOnShutdown.class).getPhase()).isEqualTo(Integer.MAX_VALUE);
+        });
     }
 
     @Test

@@ -212,7 +212,12 @@ class EnvoyXdsIT {
         withPlatform.addAll(SystemTenants.load(System.getProperty("triedge.system-tenants")));
         EnvoyResources multiRegion = new ConfigRenderer("eu", 10000, HOST, authz.getPort(),
                 Map.of("us", "10.66.0.2", "ap", "{host}.ap.internal"), List.of("10.66.0.0/24"), "10.99.0.1",
-                new ConfigRenderer.Tracing(HOST, 4318, 10)).render(withPlatform, true);
+                new ConfigRenderer.Tracing(HOST, 4318, 10),
+                new ConfigRenderer.Replicas(List.of(authz.getPort(), authz.getPort() + 1),
+                        Map.of("identity", List.of("identity:8131"), "broker", List.of("broker:8111"))))
+                .render(withPlatform, true);
+        assertThat(multiRegion.clusters()).filteredOn(c -> c.getName().equals("tenant.platform.identity"))
+                .singleElement().satisfies(c -> assertThat(c.getHealthChecksCount()).isEqualTo(1));
         assertThat(multiRegion.clusters()).extracting(Cluster::getName).contains("tenant.platform.broker.us");
         assertThat(validate(BootstrapJson.of(multiRegion)).getExitCode()).isZero();
 
