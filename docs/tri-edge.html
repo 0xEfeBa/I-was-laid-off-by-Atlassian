@@ -222,7 +222,7 @@
 </svg>
 </div>
 <div class="legend"><span class="lg-edge">Kapı (Envoy + sidecar)</span><span class="lg-svc">Platform servisleri</span><span class="lg-data">Veri</span><span class="lg-remote">Bölgeler arası bağlantı</span></div>
-<p class="cap">Her bölgede her servisten iki kopya çalışıyor. Biri çöker ya da güncellenirken yeniden başlarsa diğeri devam ediyor.</p>
+<p class="cap">Her bölgede Envoy'un yanında sidecar'dan ve platform servislerinden ikişer kopya çalışıyor. Biri çöker ya da güncellenirken yeniden başlarsa diğeri devam ediyor.</p>
 
 <!-- 4 -->
 <h2 id="servisler">4. Servisler ve özellikleri</h2>
@@ -533,7 +533,7 @@
 </div>
 <ul>
   <li>identity her değişikliği (yeni token, iptal, yasak) bir <b>outbox olayı</b> olarak veritabanına yazar.</li>
-  <li>Her bölgedeki sidecar bu olayları izler ve belleğini günceller. Testlerde iptal ve yasak <b>0,25–0,7 sn</b> içinde üç kıtada geçerli oldu.</li>
+  <li>Her bölgedeki sidecar bu olayları izler ve belleğini günceller. Testlerde iptal ve yasak <b>0,1–0,7 sn</b> içinde üç kıtada geçerli oldu.</li>
   <li>JWT'ler identity'nin yayımladığı açık anahtarla (<code>/.well-known/jwks.json</code>) doğrulanır. Bunun için veritabanına gitmek gerekmez.</li>
   <li><b>Yedek yol:</b> Yeni oluşturulan bir token henüz belleğe ulaşmadıysa, sidecar onu lider veritabanlarına sorar. Bu sorgu en fazla 150 ms sürer. Bulunamayan token'lar 5 sn hatırlanır ve aynı anda en fazla 16 sorgu yapılır. Böylece yeni token ilk istekte reddedilmez.</li>
 </ul>
@@ -617,7 +617,7 @@
 </div>
 <ul>
   <li>Bir yazma, <b>başka bir kıtadaki en az bir yedek</b> onu alana kadar onaylanmaz. Bu, yazma başına ~100 ms ekliyor; veri kaybolmamasının bedeli bu.</li>
-  <li>Lider çökerse Patroni, onaylanmış her yazmaya sahip olan yedeği lider yapar. Testlerde bu 23–27 sn sürdü.</li>
+  <li>Lider çökerse Patroni, onaylanmış her yazmaya sahip olan yedeği lider yapar. Testlerde bu 24–26 sn sürdü.</li>
   <li>Lider seçimi etcd'deki çoğunluk oylamasıyla yapılıyor. Yalnız kalan bir bölge çoğunluğu olmadığı için yazma kabul etmez. Böylece hiçbir zaman iki lider olmaz.</li>
 </ul>
 

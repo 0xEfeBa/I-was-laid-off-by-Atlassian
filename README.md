@@ -38,13 +38,17 @@ Each region runs the full stack: Envoy, the sidecar, the control plane, identity
    us database  (standby)   ap database  (standby)   eu database  (standby)
    ap database  (standby)   eu database  (standby)   us database  (standby)
    etcd ◀──────────────────▶ etcd ◀────────────────▶ etcd
+    ▲                                                 ▲
+    └─────────────────────────────────────────────────┘
+
+   Monitoring (Germany): Prometheus, Loki, Tempo, Grafana and the test runner
 ```
 
 - Each database is a Patroni cluster with a standby on both other continents. A write is acknowledged only after one of them has it.
 - When a region dies, Patroni promotes the standby that has every acknowledged write, and the sidecars start sending that region's users to wherever its database now lives.
 - Reads that don't belong to anyone, like serving tenant traffic, are answered by the nearest region.
 
-`deploy/hetzner/regions.sh up` builds this on three servers joined by WireGuard, and `deploy/hetzner/regions.sh test` runs 25 checks against it: it powers off each region in turn, cuts one off the network, fills a disk, drops packets and restarts every service under load. Signed images of every commit on `main` are published to GHCR, and `deploy/hetzner/regions.sh deploy <sha>` updates the regions one at a time ([docs/deploy.md](docs/deploy.md)). The latest full run on three continents passed 25 of 25 checks; the numbers are below and the raw logs are in [docs/results/2026-12-05-hetzner](docs/results/2026-12-05-hetzner).
+`deploy/hetzner/regions.sh up` builds this on four servers, one per region joined by WireGuard plus one for monitoring, and `deploy/hetzner/regions.sh test` runs 25 checks against it: it powers off each region in turn, cuts one off the network, fills a disk, drops packets and restarts every service under load. Signed images of every commit on `main` are published to GHCR, and `deploy/hetzner/regions.sh deploy <sha>` updates the regions one at a time ([docs/deploy.md](docs/deploy.md)). The latest full run on three continents passed 25 of 25 checks; the numbers are below and the raw logs are in [docs/results/2026-12-05-hetzner](docs/results/2026-12-05-hetzner).
 
 ## Results
 

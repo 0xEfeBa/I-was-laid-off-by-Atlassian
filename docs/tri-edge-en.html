@@ -222,7 +222,7 @@
 </svg>
 </div>
 <div class="legend"><span class="lg-edge">Edge (Envoy + sidecar)</span><span class="lg-svc">Platform services</span><span class="lg-data">Data</span><span class="lg-remote">Link between regions</span></div>
-<p class="cap">Every region runs two copies of each service. If one crashes or restarts during an update, the other keeps going.</p>
+<p class="cap">Next to Envoy, every region runs two copies of the sidecar and of each platform service. If one crashes or restarts during an update, the other keeps going.</p>
 
 <!-- 4 -->
 <h2 id="servisler">4. Services and their features</h2>
@@ -533,7 +533,7 @@
 </div>
 <ul>
   <li>identity writes every change (new token, revocation, ban) to the database as an <b>outbox event</b>.</li>
-  <li>The sidecar in every region follows these events and updates its memory. In the tests, revocations and bans took effect on all three continents within <b>0.25–0.7 s</b>.</li>
+  <li>The sidecar in every region follows these events and updates its memory. In the tests, revocations and bans took effect on all three continents within <b>0.1–0.7 s</b>.</li>
   <li>JWTs are verified with the public key identity publishes (<code>/.well-known/jwks.json</code>). No database trip is needed.</li>
   <li><b>Fallback:</b> If a newly created token hasn't reached memory yet, the sidecar asks the leader databases. This lookup takes at most 150 ms. Tokens that aren't found are remembered for 5 s and at most 16 lookups run at once. So a new token isn't rejected on its first request.</li>
 </ul>
@@ -617,7 +617,7 @@
 </div>
 <ul>
   <li>A write isn't acknowledged until <b>at least one standby on another continent</b> has it. This adds ~100 ms per write; that is the price of never losing data.</li>
-  <li>If the leader dies, Patroni promotes the standby that has every acknowledged write. In the tests this took 23–27 s.</li>
+  <li>If the leader dies, Patroni promotes the standby that has every acknowledged write. In the tests this took 24–26 s.</li>
   <li>The leader is chosen by majority vote in etcd. A region left alone has no majority, so it doesn't accept writes. This way there are never two leaders.</li>
 </ul>
 
