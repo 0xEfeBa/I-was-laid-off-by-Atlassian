@@ -8,7 +8,9 @@ I watched it twice and wanted to build it myself. This repo is that attempt, and
 
 ## What I'm building
 
-A small-scale version of that edge platform. I kept it to the parts that make the idea work and dropped everything around them, so each claim below is backed by a test you can rerun:
+A small-scale version of that edge platform. A visual walkthrough of the services, how they talk to each other and every test is on the [project page](https://0xefeba.github.io/I-was-laid-off-by-Atlassian/tri-edge.html).
+
+I kept it to the parts that make the idea work and dropped everything around them, so each claim below is backed by a test you can rerun:
 
 - A team registers a service through an Open Service Broker API, and it goes live behind Envoy in seconds without anyone touching the proxy.
 - A bad config never reaches the proxies. Every version is checked by a real Envoy binary first, and any earlier version can be rolled back to.
@@ -42,7 +44,7 @@ Each region runs the full stack: Envoy, the sidecar, the control plane, identity
 - When a region dies, Patroni promotes the standby that has every acknowledged write, and the sidecars start sending that region's users to wherever its database now lives.
 - Reads that don't belong to anyone, like serving tenant traffic, are answered by the nearest region.
 
-`deploy/hetzner/regions.sh up` builds this on three servers joined by WireGuard, and `deploy/hetzner/regions.sh test` powers off Germany in the middle of a run. Signed images of every commit on `main` are published to GHCR, and `deploy/hetzner/regions.sh deploy <sha>` updates the regions one at a time ([docs/deploy.md](docs/deploy.md)). The real three-continent numbers will go here once it has been run.
+`deploy/hetzner/regions.sh up` builds this on three servers joined by WireGuard, and `deploy/hetzner/regions.sh test` powers off Germany in the middle of a run. Signed images of every commit on `main` are published to GHCR, and `deploy/hetzner/regions.sh deploy <sha>` updates the regions one at a time ([docs/deploy.md](docs/deploy.md)). The latest full run on three continents passed 25 of 25 checks; the numbers are below and the raw logs are in [docs/results/2026-12-05-hetzner](docs/results/2026-12-05-hetzner).
 
 ## Results
 
@@ -63,6 +65,17 @@ Each region runs the full stack: Envoy, the sidecar, the control plane, identity
 | 200 requests/s for 2 minutes | 700 ms | 2.2% (the VM runs out of CPU) |
 
 That is about 360,000 requests an hour on a laptop. These numbers are from warmed-up services; in the first minute after a restart p95 climbs to around 230 ms while the JVMs warm up.
+
+**Three continents.** Germany, the US and Singapore on Hetzner, joined by WireGuard, under load the whole time (`deploy/hetzner/regions.sh test`):
+
+| Scenario | Result |
+| :--- | :--- |
+| A region's servers are powered off | Sign-in works again in 27–42 s, 0 of 2,865 acknowledged writes lost |
+| A region is cut off from the network | A new leader in 39 s |
+| Failover under load | The home route returns errors for ~31 s, local routes 0 |
+| Database disk fills up | Leadership moves in 92 s |
+| Rolling restart | 5,520 requests, 0 errors |
+| Soak | 270,030 requests, 0 errors |
 
 ## Running it
 
