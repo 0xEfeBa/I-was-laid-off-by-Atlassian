@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tri-edge — how the project works</title>
+<style>
+  :root {
+    --bg:#fafaf9; --fg:#1c1917; --muted:#57534e; --line:#d6d3d1; --card:#ffffff; --code:#f5f5f4;
+    --ok:#15803d; --okbg:#dcfce7; --bad:#b91c1c; --badbg:#fee2e2;
+    --edge:#2563eb; --edgebg:#dbeafe;
+    --svc:#7c3aed; --svcbg:#ede9fe;
+    --data:#b45309; --databg:#fef3c7;
+    --ext:#475569; --extbg:#f1f5f9;
+    --remote:#0f766e; --remotebg:#ccfbf1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0c0a09; --fg:#f5f5f4; --muted:#a8a29e; --line:#44403c; --card:#1c1917; --code:#171412;
+      --ok:#4ade80; --okbg:#14532d66; --bad:#f87171; --badbg:#7f1d1d66;
+      --edge:#93c5fd; --edgebg:#1e3a8a66;
+      --svc:#c4b5fd; --svcbg:#4c1d9566;
+      --data:#fcd34d; --databg:#78350f66;
+      --ext:#cbd5e1; --extbg:#33415566;
+      --remote:#5eead4; --remotebg:#134e4a66;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:40px 24px 80px; }
+  h1 { font-size:30px; margin:0 0 4px; }
+  h2 { font-size:21px; margin:52px 0 12px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .toc { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 18px; columns:2; font-size:14px; }
+  .toc a { color:inherit; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card b { display:block; margin-bottom:4px; }
+  .fig { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin:14px 0 6px; }
+  .fig svg { width:100%; height:auto; display:block; }
+  .cap { color:var(--muted); font-size:13px; margin:0 0 14px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); font-size:14px; margin:8px 0 14px; }
+  th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--code); }
+  td.ok { color:var(--ok); font-weight:700; white-space:nowrap; }
+  code { font:13px ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--code); padding:1px 5px; border-radius:4px; }
+  ol.steps { padding-left:22px; }
+  ol.steps li { margin:4px 0; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin:6px 0 0; }
+  .legend span::before { content:""; display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; border:1.5px solid; }
+  .lg-edge::before { background:var(--edgebg); border-color:var(--edge) !important; }
+  .lg-svc::before { background:var(--svcbg); border-color:var(--svc) !important; }
+  .lg-data::before { background:var(--databg); border-color:var(--data) !important; }
+  .lg-ext::before { background:var(--extbg); border-color:var(--ext) !important; }
+  .lg-remote::before { background:var(--remotebg); border-color:var(--remote) !important; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:14px 0; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .kpi b { display:block; font-size:22px; color:var(--ok); }
+  .kpi span { color:var(--muted); font-size:13px; }
+  pre.tree { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:12px 14px; font:13px/1.55 ui-monospace, Menlo, monospace; overflow-x:auto; }
+  footer { margin-top:48px; color:var(--muted); font-size:13px; }
+
+  /* SVG */
+  svg text { font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill:var(--fg); }
+  svg .t { font-size:14px; font-weight:600; }
+  svg .s { font-size:11.5px; fill:var(--muted); }
+  svg .lab { font-size:11.5px; fill:var(--fg); }
+  svg .num { font-size:11px; font-weight:700; fill:#fff; }
+  svg .edge { fill:var(--edgebg); stroke:var(--edge); stroke-width:1.6; }
+  svg .svc { fill:var(--svcbg); stroke:var(--svc); stroke-width:1.6; }
+  svg .data { fill:var(--databg); stroke:var(--data); stroke-width:1.6; }
+  svg .ext { fill:var(--extbg); stroke:var(--ext); stroke-width:1.6; }
+  svg .remote { fill:var(--remotebg); stroke:var(--remote); stroke-width:1.6; }
+  svg .region { fill:none; stroke:var(--line); stroke-width:1.5; stroke-dasharray:6 4; }
+  svg .arrow { fill:none; stroke:var(--fg); stroke-width:1.6; marker-end:url(#a); }
+  svg .arrow2 { fill:none; stroke:var(--fg); stroke-width:1.6; marker-end:url(#a); marker-start:url(#b); }
+  svg .dash { fill:none; stroke:var(--remote); stroke-width:1.8; stroke-dasharray:6 4; marker-end:url(#ar); }
+  svg .dash2 { fill:none; stroke:var(--remote); stroke-width:1.8; stroke-dasharray:6 4; marker-end:url(#ar); marker-start:url(#br); }
+  svg .badge { fill:var(--edge); }
+  svg marker path { fill:var(--fg); }
+  svg marker.r path { fill:var(--remote); }
+  .test { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--ok); border-radius:10px; padding:16px 18px; margin:18px 0; }
+  .test h3 { margin:0 0 6px; display:flex; justify-content:space-between; gap:12px; align-items:baseline; font-size:17px; }
+  .test .fig { background:var(--bg); }
+  .pass { background:var(--okbg); color:var(--ok); font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px; white-space:nowrap; }
+  .q { margin:4px 0 6px; }
+  .why { background:var(--code); border-radius:8px; padding:8px 12px; margin:10px 0 0; font-size:14px; }
+  .subt { font-weight:700; margin:16px 0 0; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:760px) { .two { grid-template-columns:1fr; } }
+  .two ol, .two ul { margin:6px 0; padding-left:20px; }
+  .two table { margin-top:6px; }
+  .lg-down::before { background:var(--badbg); border-color:var(--bad) !important; }
+  .lg-ok::before { background:var(--okbg); border-color:var(--ok) !important; }
+  svg .down { fill:var(--badbg); stroke:var(--bad); stroke-width:1.6; }
+  svg .okbox { fill:var(--okbg); stroke:var(--ok); stroke-width:1.6; }
+  svg .cut { fill:none; stroke:var(--bad); stroke-width:1.8; stroke-dasharray:4 4; }
+  svg .bad2 { fill:none; stroke:var(--bad); stroke-width:2; stroke-dasharray:2 5; }
+  svg .xmark { font-size:18px; font-weight:700; fill:var(--bad); }
+  .svcard { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--svc); border-radius:10px; padding:14px 18px; margin:14px 0; }
+  .svcard.edgec { border-left-color:var(--edge); }
+  .svcard.datac { border-left-color:var(--data); }
+  .svcard.extc { border-left-color:var(--ext); }
+  .svcard h3 { margin:0 0 4px; font-size:17px; display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .svcard .port { font:12px ui-monospace, Menlo, monospace; color:var(--muted); font-weight:400; }
+  .svcard .role { margin:0 0 6px; color:var(--muted); }
+  .svcard ul { margin:4px 0; padding-left:20px; }
+  .svcard li { margin:3px 0; }
+  .lang { position:fixed; top:12px; right:16px; z-index:10; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:13px; font-weight:700; color:var(--muted); }
+  .lang a { color:var(--muted); text-decoration:none; }
+  .lang a:hover { color:var(--fg); }
+  .lang b { color:var(--fg); }
+</style>
+</head>
+<body>
+<nav class="lang"><a href="tri-edge.html" hreflang="tr">TR</a> | <b>EN</b></nav>
+<main>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z"/></marker>
+    <marker id="ar" class="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="br" class="r" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z"/></marker>
+  </defs>
+</svg>
+
+<h1>tri-edge</h1>
+<p class="sub">A small edge platform running on three continents: what the project is for, its services, how they talk to each other and how it was tested on real servers</p>
+
+<div class="toc">
+  <a href="#amac">1. Purpose</a><br>
+  <a href="#koken">2. Where it came from</a><br>
+  <a href="#genel">3. Overall layout: three regions</a><br>
+  <a href="#servisler">4. Services and their features</a><br>
+  <a href="#istek">5. The path of a request</a><br>
+  <a href="#kayit">6. Registering a new service</a><br>
+  <a href="#kimlik">7. How identity changes spread</a><br>
+  <a href="#bolgeler">8. Routing between regions</a><br>
+  <a href="#veri">9. The data layer</a><br>
+  <a href="#neden">10. Why we tested on VPSs</a><br>
+  <a href="#testler">11. What we tested</a><br>
+  <a href="#kod">12. Code layout</a>
+</div>
+
+<!-- 1 -->
+<h2 id="amac">1. Purpose</h2>
+<p>To build a small but fully working copy of the <b>front door</b> (the edge) of a large company. The edge layer does these jobs:</p>
+<div class="grid">
+  <div class="card"><b>Self-service registration</b>A team registers its service with a definition file. The service goes live in seconds without anyone touching the proxy.</div>
+  <div class="card"><b>A bad config never goes live</b>Every new config is first tried with a real Envoy binary. Earlier versions can be rolled back to.</div>
+  <div class="card"><b>Tenants can't hurt each other</b>No tenant can take someone else's domain, route to internal services or inject config.</div>
+  <div class="card"><b>The edge decides identity</b>The sidecar checks sessions and tokens. Fake identity headers sent by clients never reach a backend.</div>
+  <div class="card"><b>No data lost when a region dies</b>Every user has a home region. Even if a whole region goes down, no acknowledged write is lost and users keep being served from another region.</div>
+</div>
+<p>Every claim is backed by a test that can be rerun.</p>
+
+<!-- 2 -->
+<h2 id="koken">2. Where it came from</h2>
+<p>In May 2026 <b>Vasilios Syrakis</b>, who had spent almost eight years on Atlassian's edge team, was laid off. Instead of quietly moving on, he recorded a 38-minute video walking through the systems he had built. The video covers three parts:</p>
+<ul>
+  <li>A <b>self-service broker</b> that let any team spin up its own load balancer,</li>
+  <li>A <b>control plane</b> that kept thousands of Envoy proxies configured,</li>
+  <li>A <b>sidecar</b> that handled authentication and rate limiting for Jira, Confluence and Bitbucket.</li>
+</ul>
+<p>tri-edge is a small-scale implementation of that idea, written from scratch. The design belongs to Vasilios Syrakis and the Atlassian edge team.</p>
+<table>
+  <tr><th>Part in the video</th><th>tri-edge counterpart</th></tr>
+  <tr><td>Broker: FastAPI + SQS + DynamoDB</td><td><b>broker</b>: Spring Boot, jobs in a queue in PostgreSQL</td></tr>
+  <tr><td>Sovereign control plane</td><td><b>control-plane</b>: Java, Envoy's official <code>java-control-plane</code> library</td></tr>
+  <tr><td>Rust auth sidecar</td><td><b>edge-sidecar</b>: Java, decides from memory</td></tr>
+  <tr><td>In-house identity</td><td><b>identity</b>: sign-up, login, JWT, tokens</td></tr>
+</table>
+
+<!-- 3 -->
+<h2 id="genel">3. Overall layout: three regions</h2>
+<p>The platform runs on three continents at once. <b>Every region runs every service</b>, so each region can serve on its own. The regions are joined by an encrypted WireGuard network.</p>
+<div class="fig">
+<svg viewBox="0 0 880 420" role="img" aria-label="Three regions and the links between them">
+  <!-- users -->
+  <rect class="ext" x="355" y="10" width="170" height="44" rx="8"/>
+  <text class="t" x="440" y="30" text-anchor="middle">Users</text>
+  <text class="s" x="440" y="46" text-anchor="middle">connect to the nearest region</text>
+  <path class="arrow" d="M380,54 L150,108"/>
+  <path class="arrow" d="M440,54 L440,108"/>
+  <path class="arrow" d="M500,54 L730,108"/>
+
+  <!-- eu -->
+  <rect class="region" x="20" y="110" width="260" height="210" rx="12"/>
+  <text class="t" x="150" y="132" text-anchor="middle">eu · Nuremberg</text>
+  <rect class="edge" x="40" y="144" width="220" height="30" rx="6"/><text class="lab" x="150" y="163" text-anchor="middle">Envoy + edge-sidecar ×2</text>
+  <rect class="svc" x="40" y="180" width="220" height="30" rx="6"/><text class="lab" x="150" y="199" text-anchor="middle">identity · broker · control-plane ×2</text>
+  <rect class="data" x="40" y="216" width="220" height="44" rx="6"/><text class="lab" x="150" y="234" text-anchor="middle">PostgreSQL: <tspan font-weight="700">eu leader</tspan></text><text class="s" x="150" y="251" text-anchor="middle">standbys of the us and ap clusters</text>
+  <rect class="data" x="40" y="266" width="220" height="30" rx="6"/><text class="lab" x="150" y="285" text-anchor="middle">etcd member</text>
+
+  <!-- us -->
+  <rect class="region" x="310" y="110" width="260" height="210" rx="12"/>
+  <text class="t" x="440" y="132" text-anchor="middle">us · Ashburn</text>
+  <rect class="edge" x="330" y="144" width="220" height="30" rx="6"/><text class="lab" x="440" y="163" text-anchor="middle">Envoy + edge-sidecar ×2</text>
+  <rect class="svc" x="330" y="180" width="220" height="30" rx="6"/><text class="lab" x="440" y="199" text-anchor="middle">identity · broker · control-plane ×2</text>
+  <rect class="data" x="330" y="216" width="220" height="44" rx="6"/><text class="lab" x="440" y="234" text-anchor="middle">PostgreSQL: <tspan font-weight="700">us leader</tspan></text><text class="s" x="440" y="251" text-anchor="middle">standbys of the eu and ap clusters</text>
+  <rect class="data" x="330" y="266" width="220" height="30" rx="6"/><text class="lab" x="440" y="285" text-anchor="middle">etcd member</text>
+
+  <!-- ap -->
+  <rect class="region" x="600" y="110" width="260" height="210" rx="12"/>
+  <text class="t" x="730" y="132" text-anchor="middle">ap · Singapore</text>
+  <rect class="edge" x="620" y="144" width="220" height="30" rx="6"/><text class="lab" x="730" y="163" text-anchor="middle">Envoy + edge-sidecar ×2</text>
+  <rect class="svc" x="620" y="180" width="220" height="30" rx="6"/><text class="lab" x="730" y="199" text-anchor="middle">identity · broker · control-plane ×2</text>
+  <rect class="data" x="620" y="216" width="220" height="44" rx="6"/><text class="lab" x="730" y="234" text-anchor="middle">PostgreSQL: <tspan font-weight="700">ap leader</tspan></text><text class="s" x="730" y="251" text-anchor="middle">standbys of the eu and us clusters</text>
+  <rect class="data" x="620" y="266" width="220" height="30" rx="6"/><text class="lab" x="730" y="285" text-anchor="middle">etcd member</text>
+
+  <!-- links -->
+  <path class="dash2" d="M282,240 L308,240"/>
+  <path class="dash2" d="M572,240 L598,240"/>
+  <path class="dash2" d="M150,322 C150,348 730,348 730,322"/>
+  <text class="lab" x="440" y="362" text-anchor="middle">WireGuard network (10.66.0.x): database replication, etcd voting, routing between regions</text>
+  <text class="s" x="440" y="379" text-anchor="middle">Latency: eu ↔ us ~98 ms · eu ↔ ap ~160 ms</text>
+
+  <rect class="ext" x="300" y="390" width="280" height="24" rx="6"/>
+  <text class="s" x="440" y="406" text-anchor="middle">+ observability server (Grafana, Prometheus)</text>
+</svg>
+</div>
+<div class="legend"><span class="lg-edge">Edge (Envoy + sidecar)</span><span class="lg-svc">Platform services</span><span class="lg-data">Data</span><span class="lg-remote">Link between regions</span></div>
+<p class="cap">Every region runs two copies of each service. If one crashes or restarts during an update, the other keeps going.</p>
+
+<!-- 4 -->
+<h2 id="servisler">4. Services and their features</h2>
+<p>The same services run in every region, with two copies of each platform service. Below is what each service does and the important features in its code.</p>
+
+<div class="svcard edgec">
+<h3>Envoy <span class="port">:8080</span></h3>
+<p class="role">The guard at the door. Every request arrives here first. It doesn't keep its own config; it receives it live from the control-plane (xDS).</p>
+<ul>
+  <li><b>Identity check:</b> Before sending any request to a backend it asks the sidecar (<code>ext_authz</code>). There are two sidecar copies; if one doesn't answer it asks the other.</li>
+  <li><b>Per-client rate limits:</b> If a route has a rate limit (for example 20 requests a minute for login), every IP address gets its own counter. One person going over the limit doesn't affect anyone else.</li>
+  <li><b>Cleans and limits requests:</b>
+    <ul>
+      <li>Normalizes paths: <code>/../</code> is resolved, <code>//</code> is merged, escaped slashes are handled.</li>
+      <li>Rejects headers with underscores.</li>
+      <li>Requires headers to arrive within 10 s; closes idle requests after 300 s.</li>
+      <li>Allows at most 100 concurrent streams and 32 KB of buffer per connection.</li>
+    </ul>
+    Prefix rules match whole path segments only; a <code>/v1</code> rule doesn't catch <code>/v1evil</code>.</li>
+  <li><b>Removes internal headers:</b> <code>x-target-region</code> and the cross-region "hop" header never reach the local backend. Only the Envoys of other regions can send the hop header, so requests can't loop between regions.</li>
+  <li><b>Backends with two copies:</b> Both copies of each platform service are health-checked every second. A failing copy is taken out for 5 s. If a connection is refused, the request is retried on the other copy. This holds for local backends and for the path to other regions.</li>
+  <li><b>Doesn't reuse stale connections:</b> Envoy closes backend connections after 4 s idle, so requests are never sent on a connection the other side has already closed.</li>
+  <li><b>Tenant traffic leaves from its own address:</b> Traffic to tenant backends goes out from a separate source address and over IPv4 only, keeping it apart from traffic to internal services.</li>
+  <li><b>Tracing:</b> Starts a trace for 10% of requests and sends it to the observability server.</li>
+</ul>
+</div>
+
+<div class="svcard edgec">
+<h3>edge-sidecar <span class="port">gRPC :9001 / :9002</span></h3>
+<p class="role">Answers Envoy for every request: "who is this, may they come in, which region should this go to?" It doesn't go to the database on every request; it decides from memory.</p>
+<ul>
+  <li><b>Ways to authenticate:</b> Each route requires one of: none, JWT (browser session), PAT (personal token), either of the two, or fully forbidden. The permissions (scopes) the route requires, for example <code>edge:write</code>, are checked too.</li>
+  <li><b>In-memory identity directory:</b> Users, token hashes and the ban list live in memory. They are loaded from the database once at startup. After that every change (new token, revocation, ban) arrives through an event stream (outbox); revocations and bans take effect in under 1 s.</li>
+  <li><b>JWT verification:</b> JWTs are verified with the public key identity publishes (<code>/.well-known/jwks.json</code>). No database trip is needed.</li>
+  <li><b>Fallback for new tokens:</b> If a newly created token hasn't arrived through the event stream yet, the sidecar asks the leaders of all three databases at once. The rules for this lookup:
+    <ul>
+      <li>It waits at most 150 ms.</li>
+      <li>A token found nowhere is remembered as "missing" for 5 s.</li>
+      <li>At most 16 lookups run at once; the rest are rejected without waiting.</li>
+      <li>Revoked tokens and banned users are rejected on this path too.</li>
+    </ul>
+    So a new token isn't rejected on its first request, and random tokens can't wear the database down.</li>
+  <li><b>Removes fake headers:</b> All <code>x-user-*</code>, <code>x-tenant-*</code>, <code>x-target-region</code>, <code>x-backend-set</code> and <code>x-internal-*</code> headers from the client are removed and replaced with the identity the sidecar verified. The user's platform token is never sent to a tenant's backend.</li>
+  <li><b>Target region:</b> Regularly learns from etcd where each cluster's leader is. If etcd doesn't answer, it uses the last known value. For requests that touch a user's data it tells Envoy the target region.</li>
+  <li><b>Tenant hook:</b> A tenant can write its own authorization check. The sidecar calls it over gRPC; the check can allow (adding permitted <code>x-tenant-*</code> headers) or deny. If the hook doesn't answer, the request is either rejected with 503 or let through, as the tenant chose.</li>
+  <li><b>Warm-up:</b> At startup, before accepting traffic, it runs fake checks against itself to warm up Java, so the first real requests aren't slow.</li>
+</ul>
+</div>
+
+<div class="svcard svcc">
+<h3>identity <span class="port">:8130 / :8131</span></h3>
+<p class="role">Accounts, login and tokens: the platform's shared identity service. Each user's data lives in the database of their home region.</p>
+<ul>
+  <li><b>Sign-up, login, logout:</b> <code>/v1/signup</code>, <code>/v1/login</code>, <code>/v1/logout</code>, <code>/v1/users/me</code>.</li>
+  <li><b>Usernames and emails are unique worldwide:</b> At sign-up the name and email are reserved in etcd for all three regions at once. Nobody can take the same name on two continents at the same time. A janitor cleans up reservations left half-done.</li>
+  <li><b>Passwords are stored with Argon2</b>, which is very expensive to brute-force.</li>
+  <li><b>Brute-force protection:</b> After a number of failed logins the account is locked for a short time. Each new failure doubles the time, up to 15 minutes.</li>
+  <li><b>Short-lived JWTs:</b> Access tokens are signed with ES256 and are valid for <b>2 minutes</b>. They also carry the user's home region. Public keys are published at <code>/.well-known/jwks.json</code>.</li>
+  <li><b>Refresh cookie:</b> Valid for 30 days and <code>HttpOnly</code>, so JavaScript can't read it. It is replaced with a new one on every use. If an old cookie is used again (it may have been stolen), the whole session chain is revoked.</li>
+  <li><b>Personal access tokens (PAT):</b> Start with <code>tep_</code> and only their hash is stored. Permissions can be chosen (<code>edge:read</code>, <code>edge:write</code>). Default lifetime is 30 days, at most 365. They can be revoked, and a new token can reuse a revoked token's name.</li>
+  <li><b>Admin actions:</b> <code>/v1/admin/users/{id}/ban</code>. An admin can also ban a user who lives on another continent. A ban invalidates all sessions and tokens at once.</li>
+  <li><b>Publishing events:</b> Every change is written as an outbox event in the same transaction as the data. The sidecars follow these events; an event is never lost and never goes out before the data.</li>
+</ul>
+</div>
+
+<div class="svcard svcc">
+<h3>broker <span class="port">:8110 / :8111</span></h3>
+<p class="role">The self-service door where teams register their services (tenants). It follows the Open Service Broker (OSB) standard.</p>
+<ul>
+  <li><b>OSB API:</b> <code>/v2/catalog</code>, create (PUT), update (PATCH), delete (DELETE) and <code>last_operation</code>. Operations are asynchronous: a request is accepted at once and its result is asked for later.</li>
+  <li><b>Tenant API:</b> <code>/api/tenants</code>. Every version of a tenant is kept; the difference between two versions can be viewed (<code>/diff</code>) and any earlier version can be rolled back to (<code>/rollback</code>).</li>
+  <li><b>Names and domains can't be stolen:</b> Tenant names and domains (hosts) are reserved in etcd for all three regions at once. Anyone trying to take another tenant's domain is rejected. A janitor cleans up reservations left half-done.</li>
+  <li><b>Job queue in the database:</b> Requests are written to a queue in PostgreSQL and a background worker processes them. Because the queue lives in the same database as the data, no job is lost. Failed jobs are retried a set number of times.</li>
+  <li><b>The worker runs in the leader's region:</b> A cluster's jobs are processed only by the broker in the region where that cluster's leader is, so the same job is never done twice.</li>
+  <li><b>Validation before going live:</b> Every new version is validated by the control-plane before it goes live. A rejected version never reaches any Envoy.</li>
+  <li><b>"Ready" status:</b> Reads from etcd which regions a tenant is live in and reports it to the team.</li>
+</ul>
+</div>
+
+<div class="svcard svcc">
+<h3>control-plane <span class="port">:8100 / :8101</span></h3>
+<p class="role">Turns tenant definitions into Envoy config, tries it, and delivers it live to the Envoys.</p>
+<ul>
+  <li><b>Sources:</b> The platform's own routes come from a file (<code>platform.yaml</code>). Tenants are loaded from the database and kept up to date by following the outbox of all three clusters.</li>
+  <li><b>Config generation:</b> Generates Envoy's listener, route and cluster config for every tenant. Rate limits, timeouts, retries, health checks and the two-copy setup are built here (the features in the Envoy section).</li>
+  <li><b>Backend address check:</b> A tenant's backend or hook may not point to:
+    <ul>
+      <li>Raw IP addresses</li>
+      <li><code>.localhost</code> and <code>.internal</code> names</li>
+      <li>Forbidden names</li>
+    </ul>
+    Other domains are looked up in DNS and rejected unless <b>all</b> their addresses are on the public internet. This catches names that "look harmless but lead inside" (for example <code>10.66.0.1.nip.io</code>).</li>
+  <li><b>Trying with a real Envoy:</b> The generated config is written to a temporary file and the real Envoy binary is run in validation mode. If Envoy doesn't accept it, the config is rejected.</li>
+  <li><b>Live delivery (xDS):</b> Config is sent to the Envoys live. Envoy doesn't restart and open connections aren't dropped. Envoy's accept (ACK) and reject (NACK) answers are tracked.</li>
+  <li><b>"Live" report:</b> Once Envoy accepts a tenant's config, the fact that the tenant is live in this region is written to etcd.</li>
+</ul>
+</div>
+
+<div class="svcard extc">
+<h3>echo <span class="port">:8180</span></h3>
+<p class="role">A small backend that returns the incoming request (path, headers, identity) as it is. Used as a sample tenant in the tests. The security tests use it to check which headers the backend sees.</p>
+</div>
+
+<div class="svcard datac">
+<h3>PostgreSQL + Patroni <span class="port">:5431 / :5432 / :5433</span></h3>
+<p class="role">There are three database clusters (eu, us, ap). Each cluster has three members: the leader in its own region and standbys on the other two continents.</p>
+<ul>
+  <li><b>Synchronous replication (<code>ANY 1</code>):</b> A write isn't acknowledged until at least one standby on another continent has it, so acknowledged data is never lost.</li>
+  <li><b>Automatic leader election:</b> If the leader dies, Patroni promotes the standby that has every acknowledged write. The decision is made by majority vote in etcd.</li>
+  <li><b>Cleaning up dead connections:</b> With TCP keepalive settings (wait 10 s, probe 3 times 5 s apart, 25 s user timeout), connections left open to a server that went down are closed in ~25 s. Connection slots don't fill up.</li>
+  <li><b>Returning home:</b> When a downed region comes back, leadership is handed back to the home region. It waits for the copy to be ready, retries for up to 120 s if needed, and logs Patroni's answer.</li>
+</ul>
+</div>
+
+<div class="svcard datac">
+<h3>etcd <span class="port">:2379</span></h3>
+<p class="role">A small, consistent key-value store spread across the three regions. It works by majority vote.</p>
+<ul>
+  <li><b>What it holds:</b> Where the database leaders are, names that must be unique worldwide (username, email, tenant name, domain) and which regions each tenant is live in.</li>
+  <li><b>Password-protected access:</b> Each service connects with its own username and password. etcd listens only on the internal network.</li>
+  <li><b>Majority rule:</b> No write is accepted without 2 of the 3 members. This stops two separate "truths" from forming in a split network.</li>
+</ul>
+</div>
+
+<div class="svcard extc">
+<h3>Shared library (libs/common)</h3>
+<p class="role">Shared pieces used by every Java service.</p>
+<ul>
+  <li><b>Cluster connections:</b> Each service keeps a separate connection pool for each of the three clusters and sends every request to the right cluster (the user's home cluster).</li>
+  <li><b>Connecting host by host:</b> Tries a cluster's three addresses in turn and remembers the last one that worked. An address that doesn't answer is moved to the end of the list for 10 s, so a downed region doesn't make every connection wait.</li>
+  <li><b>Leader guard:</b> Writes happen only on the leader. If the connected server isn't the leader, the write is rejected.</li>
+  <li><b>Outbox follower:</b> Follows the clusters' event tables and records where it stopped. Even if the service restarts, no event is missed.</li>
+  <li><b>etcd client</b> and <b>leader finder</b> (which cluster's leader is in which region).</li>
+  <li><b>Graceful shutdown (drain):</b> When a service shuts down it first rejects new traffic and waits 3 s for Envoy to notice, then stops. This is one reason updates cause no errors.</li>
+</ul>
+</div>
+
+<div class="svcard extc">
+<h3>Server setup (deploy/hetzner)</h3>
+<p class="role">Scripts that build, test and delete the real servers.</p>
+<ul>
+  <li><b><code>regions.sh up / heal / down</code>:</b> Builds 4 servers, joins the regions with WireGuard and starts the services. Brings a downed region back (heal) or deletes everything (down).</li>
+  <li><b>Firewall:</b> Only SSH, WireGuard and Envoy metrics are open to the outside. The edge (8080) is open only to the IP of whoever runs the tests.</li>
+  <li><b>Self-healing timer:</b> Runs every 30 s on every server. Starts services that crashed on their own and that Docker gave up restarting (for example when the disk fills up). It doesn't touch services the tests stopped on purpose.</li>
+  <li><b>Signed images:</b> Images of every commit on <code>main</code> are signed and published. <code>regions.sh deploy &lt;sha&gt;</code> updates the regions one at a time.</li>
+  <li><b><code>scenarios.sh</code> and <code>run-tests.sh</code>:</b> All the scenarios in section 11 and the 25-step full test.</li>
+</ul>
+</div>
+
+<!-- 5 -->
+<h2 id="istek">5. The path of a request (within a region)</h2>
+<p>A user's request goes through these steps:</p>
+<div class="fig">
+<svg viewBox="0 0 880 330" role="img" aria-label="The path of a request within a region">
+  <rect class="ext" x="20" y="135" width="130" height="56" rx="8"/>
+  <text class="t" x="85" y="160" text-anchor="middle">User</text>
+  <text class="s" x="85" y="177" text-anchor="middle">with JWT / PAT</text>
+
+  <rect class="edge" x="240" y="120" width="160" height="86" rx="10"/>
+  <text class="t" x="320" y="155" text-anchor="middle">Envoy</text>
+  <text class="s" x="320" y="173" text-anchor="middle">:8080</text>
+
+  <rect class="edge" x="240" y="10" width="160" height="66" rx="10"/>
+  <text class="t" x="320" y="38" text-anchor="middle">edge-sidecar</text>
+  <text class="s" x="320" y="56" text-anchor="middle">decides from memory</text>
+
+  <rect class="svc" x="560" y="10" width="170" height="50" rx="8"/>
+  <text class="t" x="645" y="32" text-anchor="middle">identity</text>
+  <text class="s" x="645" y="48" text-anchor="middle">/v1/login, /v1/tokens…</text>
+
+  <rect class="svc" x="560" y="80" width="170" height="50" rx="8"/>
+  <text class="t" x="645" y="102" text-anchor="middle">broker</text>
+  <text class="s" x="645" y="118" text-anchor="middle">/v2/…, /api/tenants</text>
+
+  <rect class="ext" x="560" y="150" width="170" height="50" rx="8"/>
+  <text class="t" x="645" y="172" text-anchor="middle">tenant backend</text>
+  <text class="s" x="645" y="188" text-anchor="middle">e.g. echo</text>
+
+  <rect class="remote" x="560" y="240" width="170" height="56" rx="8"/>
+  <text class="t" x="645" y="263" text-anchor="middle">another region</text>
+  <text class="s" x="645" y="280" text-anchor="middle">the user's home region</text>
+
+  <!-- arrows -->
+  <path class="arrow" d="M150,163 L238,163"/>
+  <circle class="badge" cx="194" cy="150" r="10"/><text class="num" x="194" y="154" text-anchor="middle">1</text>
+
+  <path class="arrow" d="M300,118 L300,78"/>
+  <circle class="badge" cx="284" cy="98" r="10"/><text class="num" x="284" y="102" text-anchor="middle">2</text>
+  <path class="arrow" d="M340,78 L340,118"/>
+  <circle class="badge" cx="356" cy="98" r="10"/><text class="num" x="356" y="102" text-anchor="middle">3</text>
+
+  <path class="arrow" d="M402,140 L558,38"/>
+  <path class="arrow" d="M402,155 L558,105"/>
+  <path class="arrow" d="M402,170 L558,175"/>
+  <circle class="badge" cx="470" cy="128" r="10"/><text class="num" x="470" y="132" text-anchor="middle">4</text>
+
+  <path class="dash" d="M402,195 L558,265"/>
+  <circle cx="470" cy="244" r="10" fill="var(--remote)"/><text class="num" x="470" y="248" text-anchor="middle">5</text>
+</svg>
+</div>
+<ol class="steps">
+  <li>The user connects to the Envoy in the nearest region.</li>
+  <li>Before sending the request to a backend, Envoy asks the sidecar (gRPC, <code>ext_authz</code>).</li>
+  <li>The sidecar answers from memory:
+    <ul>
+      <li>Identity: checks the JWT signature or the token hash.</li>
+      <li>Permission: looks at the permissions (scopes) the route requires.</li>
+      <li>Target: says what the user's home region is and where that region's database leader is (<code>x-target-region</code>).</li>
+    </ul>
+    Envoy removes the <code>x-user-*</code> headers from the client and puts in the identity the sidecar verified.</li>
+  <li>The request goes to the right service: identity, the broker or the tenant's own backend.</li>
+  <li>If the user's data is in another region, the request is routed to that region (see section 8).</li>
+</ol>
+
+<!-- 6 -->
+<h2 id="kayit">6. Registering a new service (tenant)</h2>
+<p>When a team registers its service, this chain runs without anyone touching Envoy by hand:</p>
+<div class="fig">
+<svg viewBox="0 0 880 300" role="img" aria-label="Tenant registration flow">
+  <rect class="ext" x="20" y="30" width="120" height="50" rx="8"/>
+  <text class="t" x="80" y="52" text-anchor="middle">Team</text>
+  <text class="s" x="80" y="68" text-anchor="middle">definition file</text>
+
+  <rect class="svc" x="200" y="30" width="150" height="50" rx="8"/>
+  <text class="t" x="275" y="52" text-anchor="middle">broker</text>
+  <text class="s" x="275" y="68" text-anchor="middle">validates, queues it</text>
+
+  <rect class="data" x="200" y="200" width="150" height="56" rx="8"/>
+  <text class="t" x="275" y="222" text-anchor="middle">PostgreSQL</text>
+  <text class="s" x="275" y="240" text-anchor="middle">tenant + outbox event</text>
+
+  <rect class="svc" x="430" y="30" width="170" height="50" rx="8"/>
+  <text class="t" x="515" y="52" text-anchor="middle">control-plane</text>
+  <text class="s" x="515" y="68" text-anchor="middle">/internal/v1/validate</text>
+
+  <rect class="ext" x="415" y="120" width="200" height="44" rx="8"/>
+  <text class="t" x="515" y="140" text-anchor="middle">tried with a real Envoy</text>
+  <text class="s" x="515" y="155" text-anchor="middle">rejected if broken</text>
+
+  <rect class="svc" x="430" y="200" width="170" height="56" rx="8"/>
+  <text class="t" x="515" y="222" text-anchor="middle">control-plane</text>
+  <text class="s" x="515" y="240" text-anchor="middle">per region, follows outbox</text>
+
+  <rect class="edge" x="690" y="200" width="160" height="56" rx="8"/>
+  <text class="t" x="770" y="222" text-anchor="middle">Envoy</text>
+  <text class="s" x="770" y="240" text-anchor="middle">live config via xDS</text>
+
+  <rect class="data" x="690" y="30" width="160" height="50" rx="8"/>
+  <text class="t" x="770" y="52" text-anchor="middle">etcd</text>
+  <text class="s" x="770" y="68" text-anchor="middle">"live in this region"</text>
+
+  <path class="arrow" d="M140,55 L198,55"/><circle class="badge" cx="169" cy="42" r="10"/><text class="num" x="169" y="46" text-anchor="middle">1</text>
+  <path class="arrow" d="M352,55 L428,55"/><circle class="badge" cx="390" cy="42" r="10"/><text class="num" x="390" y="46" text-anchor="middle">2</text>
+  <path class="arrow2" d="M515,82 L515,118"/>
+  <path class="arrow" d="M275,82 L275,198"/><circle class="badge" cx="259" cy="140" r="10"/><text class="num" x="259" y="144" text-anchor="middle">3</text>
+  <path class="arrow" d="M352,228 L428,228"/><circle class="badge" cx="390" cy="215" r="10"/><text class="num" x="390" y="219" text-anchor="middle">4</text>
+  <path class="arrow" d="M602,228 L688,228"/><circle class="badge" cx="645" cy="215" r="10"/><text class="num" x="645" y="219" text-anchor="middle">5</text>
+  <path class="arrow" d="M770,198 L770,82"/><circle class="badge" cx="786" cy="140" r="10"/><text class="num" x="786" y="144" text-anchor="middle">6</text>
+  <path class="arrow" d="M688,48 C560,0 380,0 300,28"/><circle class="badge" cx="490" cy="12" r="10"/><text class="num" x="490" y="16" text-anchor="middle">7</text>
+</svg>
+</div>
+<ol class="steps">
+  <li>The team sends the tenant definition to the broker: domain, routes, backend address, permissions.</li>
+  <li>The broker has the control-plane validate the definition. The control-plane generates the config and tries it with <b>a real Envoy binary</b>. It is rejected if the config is broken, the domain belongs to someone else or the backend points to an internal address.</li>
+  <li>The broker writes the tenant and an "outbox" event to the database in the same transaction, so the event is never lost.</li>
+  <li>The control-plane in every region follows the outbox and sees the change.</li>
+  <li>It sends the new config to the Envoys live via xDS. Envoy doesn't restart and connections aren't dropped.</li>
+  <li>Once Envoy accepts the config (ACK), the control-plane writes "this tenant is live in this region" to etcd.</li>
+  <li>The broker reads this from etcd and tells the team it is "ready". In the tests this took a few seconds.</li>
+</ol>
+
+<!-- 7 -->
+<h2 id="kimlik">7. How identity changes spread</h2>
+<p>The sidecar doesn't go to the database on every request; it keeps the information in memory. This is how memory stays up to date:</p>
+<div class="fig">
+<svg viewBox="0 0 880 250" role="img" aria-label="Identity changes spreading to the sidecars">
+  <rect class="svc" x="20" y="90" width="150" height="56" rx="8"/>
+  <text class="t" x="95" y="113" text-anchor="middle">identity</text>
+  <text class="s" x="95" y="131" text-anchor="middle">token, ban, sign-up</text>
+
+  <rect class="data" x="250" y="90" width="170" height="56" rx="8"/>
+  <text class="t" x="335" y="113" text-anchor="middle">PostgreSQL</text>
+  <text class="s" x="335" y="131" text-anchor="middle">home cluster + outbox</text>
+
+  <rect class="edge" x="520" y="20" width="170" height="50" rx="8"/>
+  <text class="t" x="605" y="42" text-anchor="middle">sidecar · eu</text>
+  <text class="s" x="605" y="58" text-anchor="middle">memory updated</text>
+  <rect class="edge" x="520" y="93" width="170" height="50" rx="8"/>
+  <text class="t" x="605" y="115" text-anchor="middle">sidecar · us</text>
+  <text class="s" x="605" y="131" text-anchor="middle">memory updated</text>
+  <rect class="edge" x="520" y="166" width="170" height="50" rx="8"/>
+  <text class="t" x="605" y="188" text-anchor="middle">sidecar · ap</text>
+  <text class="s" x="605" y="204" text-anchor="middle">memory updated</text>
+
+  <rect class="ext" x="740" y="93" width="125" height="50" rx="8"/>
+  <text class="t" x="802" y="115" text-anchor="middle">Envoy</text>
+  <text class="s" x="802" y="131" text-anchor="middle">in effect in &lt; 1 s</text>
+
+  <path class="arrow" d="M172,118 L248,118"/><text class="s" x="210" y="108" text-anchor="middle">writes</text>
+  <path class="arrow" d="M422,108 L518,48"/>
+  <path class="arrow" d="M422,118 L518,118"/>
+  <path class="arrow" d="M422,128 L518,188"/>
+  <text class="s" x="440" y="62" text-anchor="middle">event stream</text>
+  <path class="arrow" d="M692,118 L738,118"/>
+  <path class="dash" d="M518,205 C430,232 345,220 335,148"/>
+  <text class="lab" x="440" y="242" text-anchor="middle">not in memory: ask the leader database (at most 150 ms)</text>
+</svg>
+</div>
+<ul>
+  <li>identity writes every change (new token, revocation, ban) to the database as an <b>outbox event</b>.</li>
+  <li>The sidecar in every region follows these events and updates its memory. In the tests, revocations and bans took effect on all three continents within <b>0.25–0.7 s</b>.</li>
+  <li>JWTs are verified with the public key identity publishes (<code>/.well-known/jwks.json</code>). No database trip is needed.</li>
+  <li><b>Fallback:</b> If a newly created token hasn't reached memory yet, the sidecar asks the leader databases. This lookup takes at most 150 ms. Tokens that aren't found are remembered for 5 s and at most 16 lookups run at once. So a new token isn't rejected on its first request.</li>
+</ul>
+
+<!-- 8 -->
+<h2 id="bolgeler">8. Routing between regions</h2>
+<p>Most reads are answered in the nearest region. Requests that <b>change</b> a user's data, however, have to go to the <b>current leader</b> of that user's home cluster.</p>
+<div class="fig">
+<svg viewBox="0 0 880 270" role="img" aria-label="Routing between regions and second copies">
+  <rect class="region" x="20" y="20" width="370" height="230" rx="12"/>
+  <text class="t" x="205" y="44" text-anchor="middle">us (the region the user connected to)</text>
+  <rect class="ext" x="40" y="70" width="110" height="46" rx="8"/>
+  <text class="t" x="95" y="91" text-anchor="middle">eu user</text>
+  <text class="s" x="95" y="107" text-anchor="middle">PUT /v2/…</text>
+  <rect class="edge" x="230" y="70" width="140" height="46" rx="8"/>
+  <text class="t" x="300" y="91" text-anchor="middle">Envoy · us</text>
+  <text class="s" x="300" y="107" text-anchor="middle">target: eu</text>
+  <rect class="edge" x="230" y="170" width="140" height="46" rx="8"/>
+  <text class="t" x="300" y="191" text-anchor="middle">sidecar · us</text>
+  <text class="s" x="300" y="207" text-anchor="middle">where is eu's leader?</text>
+  <path class="arrow" d="M152,93 L228,93"/>
+  <path class="arrow2" d="M300,118 L300,168"/>
+
+  <rect class="region" x="490" y="20" width="370" height="230" rx="12"/>
+  <text class="t" x="675" y="44" text-anchor="middle">eu (home region)</text>
+  <rect class="svc" x="680" y="70" width="160" height="46" rx="8"/>
+  <text class="t" x="760" y="91" text-anchor="middle">broker</text>
+  <text class="s" x="760" y="107" text-anchor="middle">:8110</text>
+  <rect class="svc" x="680" y="135" width="160" height="46" rx="8"/>
+  <text class="t" x="760" y="156" text-anchor="middle">broker-2</text>
+  <text class="s" x="760" y="172" text-anchor="middle">:8111</text>
+  <rect class="data" x="680" y="198" width="160" height="40" rx="8"/>
+  <text class="lab" x="760" y="223" text-anchor="middle">leader of the eu cluster</text>
+  <path class="arrow" d="M760,183 L760,196"/>
+
+  <path class="dash" d="M372,88 L678,92"/>
+  <path class="dash" d="M372,100 L678,155"/>
+  <text class="lab" x="525" y="78" text-anchor="middle">WireGuard</text>
+  <text class="s" x="585" y="200" text-anchor="middle">health check every second;</text>
+  <text class="s" x="585" y="215" text-anchor="middle">a broken copy is taken out,</text>
+  <text class="s" x="585" y="230" text-anchor="middle">the request is retried on the other</text>
+</svg>
+</div>
+<ul>
+  <li>The sidecar learns from etcd where each cluster's leader is and tells Envoy the target region.</li>
+  <li>If eu goes down and the leader moves to us, eu users' requests automatically stay in us.</li>
+  <li><b>Second copies:</b> The path to another region has two copies too (broker and broker-2, identity and identity-2). While one restarts, requests go to the other; in the rolling update test this route had 0 errors.</li>
+  <li>A "hop" header keeps a request from bouncing between regions forever. Only the Envoys of other regions can send it.</li>
+</ul>
+
+<!-- 9 -->
+<h2 id="veri">9. The data layer: why nothing is lost</h2>
+<div class="fig">
+<svg viewBox="0 0 880 210" role="img" aria-label="How a write is acknowledged">
+  <rect class="ext" x="20" y="80" width="120" height="50" rx="8"/>
+  <text class="t" x="80" y="102" text-anchor="middle">Write</text>
+  <text class="s" x="80" y="118" text-anchor="middle">eu user</text>
+
+  <rect class="data" x="220" y="70" width="180" height="70" rx="10"/>
+  <text class="t" x="310" y="98" text-anchor="middle">eu leader</text>
+  <text class="s" x="310" y="116" text-anchor="middle">Nuremberg</text>
+
+  <rect class="data" x="520" y="15" width="180" height="56" rx="10"/>
+  <text class="t" x="610" y="38" text-anchor="middle">eu standby · us</text>
+  <text class="s" x="610" y="56" text-anchor="middle">~98 ms away</text>
+  <rect class="data" x="520" y="140" width="180" height="56" rx="10"/>
+  <text class="t" x="610" y="163" text-anchor="middle">eu standby · ap</text>
+  <text class="s" x="610" y="181" text-anchor="middle">~160 ms away</text>
+
+  <rect class="ok" x="745" y="80" width="120" height="50" rx="8" style="fill:var(--okbg);stroke:var(--ok);stroke-width:1.6"/>
+  <text class="t" x="805" y="102" text-anchor="middle">Acknowledged</text>
+  <text class="s" x="805" y="118" text-anchor="middle">≥ 1 standby has it</text>
+
+  <path class="arrow" d="M142,105 L218,105"/>
+  <path class="dash" d="M402,92 L518,45"/>
+  <path class="dash" d="M402,118 L518,165"/>
+  <path class="arrow" d="M702,45 L770,78"/>
+  <text class="s" x="470" y="109" text-anchor="middle">synchronous replication</text>
+  <text class="s" x="760" y="150" text-anchor="middle">ANY 1 (us, ap)</text>
+</svg>
+</div>
+<ul>
+  <li>A write isn't acknowledged until <b>at least one standby on another continent</b> has it. This adds ~100 ms per write; that is the price of never losing data.</li>
+  <li>If the leader dies, Patroni promotes the standby that has every acknowledged write. In the tests this took 23–27 s.</li>
+  <li>The leader is chosen by majority vote in etcd. A region left alone has no majority, so it doesn't accept writes. This way there are never two leaders.</li>
+</ul>
+
+<!-- 10 -->
+<h2 id="neden">10. Why we tested on VPSs (Hetzner)</h2>
+<p>All tests were already passing on the Mac, inside Docker. But some things can't really be tried on a laptop:</p>
+<table>
+  <tr><th>On a laptop</th><th>On real servers</th></tr>
+  <tr><td>Latency between regions ~0 ms</td><td>eu↔us <b>98 ms</b>, eu↔ap <b>160 ms</b>. Does synchronous replication still work across real distances?</td></tr>
+  <tr><td>"Losing a region" = stopping a container</td><td>The server is <b>powered off at Hetzner, like pulling the plug</b>. Open connections are cut halfway and dead connections pile up.</td></tr>
+  <tr><td>One machine, one disk, one network</td><td>A real disk filling up, real packet loss, a real network partition.</td></tr>
+  <tr><td>All services share the same CPU</td><td>Each region has its own machine. Load and a 30-minute soak give real results.</td></tr>
+</table>
+<p>The setup had 4 servers (3 regions + 1 observability). It cost ~$0.35 an hour; all the tests together cost ~$3. <b>8 real bugs</b> that never showed up on the laptop surfaced only in these tests, and all of them were fixed.</p>
+
+<!-- 11 -->
+<h2 id="testler">11. What we tested (latest full run: 25/25)</h2>
+<p>The full test has 25 steps. They ran one after another from the observability server and the Mac, from start to finish without stopping and without any manual intervention. The three routes we used in the tests:</p>
+<ul>
+  <li><b>public:</b> an open tenant route with no login. Any region can answer it.</li>
+  <li><b>private:</b> a tenant route that needs a token. Every request goes through the sidecar.</li>
+  <li><b>home:</b> a platform route that touches the user's own data. It has to go to the <b>current leader</b> of the user's home cluster.</li>
+</ul>
+<div class="kpis">
+  <div class="kpi"><b>25 / 25</b><span>steps, in one go</span></div>
+  <div class="kpi"><b>0</b><span>acknowledged writes lost</span></div>
+  <div class="kpi"><b>27–42 s</b><span>until login works again after a region dies</span></div>
+  <div class="kpi"><b>270,030</b><span>requests in 30 min, 0 errors</span></div>
+</div>
+<div class="legend"><span class="lg-edge">Edge</span><span class="lg-svc">Service</span><span class="lg-data">Data</span><span class="lg-ext">Test tool / user</span><span class="lg-down">What the test breaks</span><span class="lg-ok">Expected result</span></div>
+
+<!-- 11.1 -->
+<div class="test">
+<h3>11.1 Setup checks: status, exposed, measure <span class="pass">3/3 PASSED</span></h3>
+<p class="q"><b>Question:</b> Before the tests start, is the system healthy, are only the needed ports open to the outside, and what is the real latency between continents?</p>
+<div class="fig">
+<svg viewBox="0 0 880 230" role="img" aria-label="Setup checks">
+  <rect class="ext" x="20" y="20" width="130" height="50" rx="8"/>
+  <text class="t" x="85" y="42" text-anchor="middle">Internet</text>
+  <text class="s" x="85" y="58" text-anchor="middle">scan from outside</text>
+  <rect class="okbox" x="215" y="10" width="240" height="26" rx="6"/><text class="lab" x="335" y="28" text-anchor="middle">✓ SSH · ✓ 8080 · ✓ 9902 · ✓ WireGuard</text>
+  <rect class="down" x="215" y="44" width="240" height="26" rx="6"/><text class="lab" x="335" y="62" text-anchor="middle">✗ Postgres · ✗ etcd · ✗ services</text>
+  <path class="arrow" d="M152,38 L213,24"/>
+  <path class="arrow" d="M152,52 L213,57"/>
+  <text class="s" x="335" y="90" text-anchor="middle">exposed: only the needed ports are open</text>
+
+  <rect class="data" x="520" y="20" width="120" height="44" rx="8"/><text class="t" x="580" y="47" text-anchor="middle">eu</text>
+  <rect class="data" x="740" y="10" width="120" height="36" rx="8"/><text class="t" x="800" y="33" text-anchor="middle">us</text>
+  <rect class="data" x="740" y="70" width="120" height="36" rx="8"/><text class="t" x="800" y="93" text-anchor="middle">ap</text>
+  <path class="dash2" d="M642,36 L738,28"/><text class="lab" x="690" y="22" text-anchor="middle">98 ms</text>
+  <path class="dash2" d="M642,52 L738,86"/><text class="lab" x="680" y="88" text-anchor="middle">160 ms</text>
+  <text class="s" x="690" y="125" text-anchor="middle">measure: round-trip time</text>
+
+  <rect class="ext" x="20" y="150" width="200" height="56" rx="8"/>
+  <text class="t" x="120" y="173" text-anchor="middle">Write acknowledgement</text>
+  <text class="s" x="120" y="191" text-anchor="middle">16 clients at once</text>
+  <rect class="svc" x="300" y="140" width="250" height="36" rx="8"/><text class="lab" x="425" y="163" text-anchor="middle">eu only: <tspan font-weight="700">1.9 ms</tspan> · 8577 writes/s</text>
+  <rect class="svc" x="300" y="184" width="250" height="36" rx="8"/><text class="lab" x="425" y="207" text-anchor="middle">eu + another continent: <tspan font-weight="700">102 ms</tspan> · 156 writes/s</text>
+  <path class="arrow" d="M222,170 L298,158"/>
+  <path class="arrow" d="M222,186 L298,202"/>
+  <rect class="okbox" x="590" y="160" width="275" height="44" rx="8"/>
+  <text class="t" x="727" y="180" text-anchor="middle">status</text>
+  <text class="s" x="727" y="196" text-anchor="middle">3 clusters · leaders home · standbys 0 MB behind</text>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li><b>status:</b> We checked that all four servers were running. In all three database clusters we checked that the leader was in its own region and the other two members were "Quorum Standby / streaming" and 0 MB behind.</li>
+      <li><b>exposed:</b> On every server we listed the ports listening on the public IP address.</li>
+      <li><b>measure:</b> We measured the round-trip time between regions. We compared how long a write takes to be acknowledged when it waits only for the local disk and when it waits for a standby on another continent.</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <ul>
+      <li>Only SSH, the edge (8080), Envoy metrics (9902) and WireGuard are open to the outside. The database, etcd and the services can't be seen from the internet; they listen only on the encrypted internal network.</li>
+      <li>eu → us <b>98 ms</b>, eu → ap <b>160 ms</b>.</li>
+      <li>Acknowledging across continents raises a write from ~1.9 ms to ~102 ms.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Why it matters:</b> Every other test builds on this. The measured 100 ms is the price of the "never lose data" decision. The platform pays it on every write, on purpose.</p>
+</div>
+
+<!-- 11.2 -->
+<div class="test">
+<h3>11.2 Losing a whole region: the user side (test eu / us / ap) <span class="pass">3/3 PASSED</span></h3>
+<p class="q"><b>Question:</b> If a region's server suddenly goes off, what happens to the users who live in that region?</p>
+<div class="fig">
+<svg viewBox="0 0 880 230" role="img" aria-label="Losing a region: the user side">
+  <rect class="ext" x="20" y="90" width="140" height="56" rx="8"/>
+  <text class="t" x="90" y="113" text-anchor="middle">eu user</text>
+  <text class="s" x="90" y="131" text-anchor="middle">Playwright test</text>
+
+  <rect class="down" x="260" y="10" width="200" height="70" rx="10"/>
+  <text class="t" x="360" y="38" text-anchor="middle">eu server</text>
+  <text class="s" x="360" y="56" text-anchor="middle">hcloud poweroff · plug pulled</text>
+  <path class="cut" d="M162,105 L258,55"/>
+  <text class="xmark" x="215" y="76" text-anchor="middle">✗</text>
+
+  <rect class="edge" x="260" y="140" width="200" height="56" rx="10"/>
+  <text class="t" x="360" y="163" text-anchor="middle">us Envoy + sidecar</text>
+  <text class="s" x="360" y="181" text-anchor="middle">eu's new leader: us</text>
+  <path class="arrow" d="M162,130 L258,165"/>
+  <text class="lab" x="210" y="168" text-anchor="middle">login</text>
+
+  <rect class="data" x="540" y="140" width="150" height="56" rx="8"/>
+  <text class="t" x="615" y="163" text-anchor="middle">eu cluster</text>
+  <text class="s" x="615" y="181" text-anchor="middle">the us standby took over</text>
+  <path class="arrow" d="M462,168 L538,168"/>
+
+  <rect class="okbox" x="740" y="80" width="125" height="50" rx="8"/>
+  <text class="t" x="802" y="102" text-anchor="middle">login ✓</text>
+  <text class="s" x="802" y="118" text-anchor="middle">after 42 s</text>
+  <rect class="okbox" x="740" y="150" width="125" height="50" rx="8"/>
+  <text class="t" x="802" y="172" text-anchor="middle">new tenant ✓</text>
+  <text class="s" x="802" y="188" text-anchor="middle">in us + ap, 49 s</text>
+  <path class="arrow" d="M692,160 L738,110"/>
+  <path class="arrow" d="M692,172 L738,175"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li>In every region, users signed up and created tenants.</li>
+      <li>One region's server was <b>suddenly powered off</b> at Hetzner. Not a clean shutdown; like pulling the plug.</li>
+      <li>Users living in that region tried to log in <b>through another region</b>. We measured when they succeeded.</li>
+      <li>The same users created a new tenant. We waited for it to go live in the other two regions.</li>
+      <li>We checked that all the tenants created earlier were still there.</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <table>
+      <tr><th>Powered off</th><th>Login back</th><th>New tenant live</th></tr>
+      <tr><td>eu</td><td>42 s</td><td>49 s</td></tr>
+      <tr><td>us</td><td>27 s</td><td>36 s</td></tr>
+      <tr><td>ap</td><td>34 s</td><td>39 s</td></tr>
+    </table>
+    <p>All the tenants created earlier were still there.</p>
+  </div>
+</div>
+<p class="why"><b>Why it matters:</b> Nobody stepped in by hand. The database elected its own leader, the sidecars learned about it from etcd and started routing requests to the new leader. These 30–40 seconds include declaring a dead server "dead" and electing the new leader.</p>
+</div>
+
+<!-- 11.3 -->
+<div class="test">
+<h3>11.3 Losing a whole region: the data side (test-db eu / us / ap) <span class="pass">3/3 PASSED</span></h3>
+<p class="q"><b>Question:</b> If the server goes off right in the middle of writing, is everything we said "OK, saved" to really still there?</p>
+<div class="fig">
+<svg viewBox="0 0 880 210" role="img" aria-label="Losing a region: the data side">
+  <rect class="ext" x="20" y="75" width="140" height="56" rx="8"/>
+  <text class="t" x="90" y="98" text-anchor="middle">Writer</text>
+  <text class="s" x="90" y="116" text-anchor="middle">writes nonstop, counts</text>
+
+  <rect class="down" x="250" y="15" width="170" height="60" rx="10"/>
+  <text class="t" x="335" y="40" text-anchor="middle">eu leader</text>
+  <text class="s" x="335" y="58" text-anchor="middle">powered off mid-write</text>
+  <path class="arrow" d="M162,92 L248,52"/>
+  <text class="lab" x="222" y="95" text-anchor="middle">1306 acks</text>
+
+  <rect class="data" x="250" y="130" width="170" height="60" rx="10"/>
+  <text class="t" x="335" y="155" text-anchor="middle">standby in us</text>
+  <text class="s" x="335" y="173" text-anchor="middle">leader in 26 s</text>
+  <path class="dash" d="M335,77 L335,128"/>
+  <text class="s" x="390" y="108" text-anchor="middle">sync copy</text>
+
+  <rect class="ext" x="510" y="130" width="150" height="60" rx="8"/>
+  <text class="t" x="585" y="155" text-anchor="middle">Count</text>
+  <text class="s" x="585" y="173" text-anchor="middle">are the acked ones there?</text>
+  <path class="arrow" d="M422,160 L508,160"/>
+
+  <rect class="okbox" x="720" y="130" width="140" height="60" rx="8"/>
+  <text class="t" x="790" y="155" text-anchor="middle">lost: 0</text>
+  <text class="s" x="790" y="173" text-anchor="middle">1306 acked · 1312 rows</text>
+  <path class="arrow" d="M662,160 L718,160"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li>A program wrote to that region's database <b>nonstop</b> and recorded the database's "acknowledged" answer for every write.</li>
+      <li>While the writes were running, the server was suddenly powered off.</li>
+      <li>Patroni promoted a standby on another continent.</li>
+      <li>The program connected to the new leader and looked up every write it had been acknowledged for, one by one.</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <table>
+      <tr><th>Cluster</th><th>New leader</th><th>Acknowledged</th><th>Found</th><th>Lost</th></tr>
+      <tr><td>eu</td><td>26 s</td><td>1306</td><td>1312</td><td><b>0</b></td></tr>
+      <tr><td>us</td><td>24 s</td><td>908</td><td>909</td><td><b>0</b></td></tr>
+      <tr><td>ap</td><td>24 s</td><td>651</td><td>651</td><td><b>0</b></td></tr>
+    </table>
+  </div>
+</div>
+<p class="why"><b>Why is "found" higher than "acknowledged"?</b> As the server went down, some writes reached the standby but the "acknowledged" answer never made it back to the client. Those writes weren't lost; the client just didn't see them. That is an error on the safe side; the opposite, acknowledged data getting lost, must never happen, and it didn't.</p>
+</div>
+
+<!-- 11.4 -->
+<div class="test">
+<h3>11.4 Coming back (heal ×6) <span class="pass">6/6 PASSED</span></h3>
+<p class="q"><b>Question:</b> When the downed region comes back, does the system return to its original layout on its own?</p>
+<div class="fig">
+<svg viewBox="0 0 880 150" role="img" aria-label="Steps of coming back">
+  <rect class="ext" x="10" y="45" width="140" height="56" rx="8"/><text class="t" x="80" y="68" text-anchor="middle">server on</text><text class="s" x="80" y="86" text-anchor="middle">hcloud poweron</text>
+  <rect class="data" x="185" y="45" width="150" height="56" rx="8"/><text class="t" x="260" y="68" text-anchor="middle">joins as standby</text><text class="s" x="260" y="86" text-anchor="middle">pulls missing data</text>
+  <rect class="data" x="370" y="45" width="150" height="56" rx="8"/><text class="t" x="445" y="68" text-anchor="middle">enters the quorum</text><text class="s" x="445" y="86" text-anchor="middle">"Quorum Standby"</text>
+  <rect class="svc" x="555" y="45" width="150" height="56" rx="8"/><text class="t" x="630" y="68" text-anchor="middle">switchover</text><text class="s" x="630" y="86" text-anchor="middle">leadership goes home</text>
+  <rect class="okbox" x="740" y="45" width="130" height="56" rx="8"/><text class="t" x="805" y="68" text-anchor="middle">2 standbys live</text><text class="s" x="805" y="86" text-anchor="middle">in every cluster</text>
+  <path class="arrow" d="M152,73 L183,73"/>
+  <path class="arrow" d="M337,73 L368,73"/>
+  <path class="arrow" d="M522,73 L553,73"/>
+  <path class="arrow" d="M707,73 L738,73"/>
+  <text class="s" x="537" y="130" text-anchor="middle">if not ready it retries for up to 120 s and logs Patroni's answer</text>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li>After each region test, the powered-off server was turned back on.</li>
+      <li>The old leader rejoined the cluster as a standby and pulled the data it had missed.</li>
+      <li>We waited for it to join the synchronous replication set (quorum).</li>
+      <li>Leadership was handed back to the home region (switchover).</li>
+      <li>We confirmed that two standbys were streaming in each of the three clusters.</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <ul>
+      <li>In all 6 returns Patroni answered "Successfully switched over".</li>
+      <li>Each one took 110–151 s.</li>
+      <li>Every time, all 3 clusters had 2 standbys streaming.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Why it matters:</b> In the first attempt this step failed once: the switchover command was sent once and its answer was ignored. Now it waits for the copy to be ready, retries if needed and logs the result.</p>
+</div>
+
+<!-- 11.5 -->
+<div class="test">
+<h3>11.5 Network partition (partition eu) <span class="pass">8/8 PASSED</span></h3>
+<p class="q"><b>Question:</b> If eu keeps running but loses its connection to the other regions, what happens? Do both sides think they are the leader and write different data ("split brain")?</p>
+<div class="fig">
+<svg viewBox="0 0 880 230" role="img" aria-label="Network partition">
+  <rect class="down" x="20" y="60" width="210" height="110" rx="12"/>
+  <text class="t" x="125" y="88" text-anchor="middle">eu (cut off)</text>
+  <text class="lab" x="125" y="112" text-anchor="middle">43 writes tried</text>
+  <text class="lab" x="125" y="132" text-anchor="middle" font-weight="700">0 acknowledged</text>
+  <text class="s" x="125" y="152" text-anchor="middle">stopped being the leader</text>
+
+  <line x1="300" y1="20" x2="300" y2="210" stroke="var(--bad)" stroke-width="3" stroke-dasharray="8 6"/>
+  <text class="lab" x="300" y="14" text-anchor="middle" style="fill:var(--bad)">network cut · 130 s</text>
+  <path class="cut" d="M232,100 L296,100"/><text class="xmark" x="300" y="106" text-anchor="middle">✗</text>
+
+  <rect class="region" x="370" y="30" width="300" height="170" rx="12"/>
+  <text class="t" x="520" y="54" text-anchor="middle">majority: us + ap</text>
+  <rect class="data" x="390" y="70" width="125" height="50" rx="8"/><text class="t" x="452" y="92" text-anchor="middle">us-eu</text><text class="s" x="452" y="108" text-anchor="middle">new leader in 39 s</text>
+  <rect class="data" x="530" y="70" width="125" height="50" rx="8"/><text class="t" x="592" y="92" text-anchor="middle">ap-eu</text><text class="s" x="592" y="108" text-anchor="middle">standby</text>
+  <text class="lab" x="520" y="150" text-anchor="middle">20 writes acknowledged</text>
+  <text class="lab" x="520" y="172" text-anchor="middle">eu user logged in through us ✓</text>
+
+  <rect class="okbox" x="710" y="70" width="155" height="96" rx="10"/>
+  <text class="t" x="787" y="94" text-anchor="middle">link restored</text>
+  <text class="s" x="787" y="114" text-anchor="middle">eu-eu back as standby</text>
+  <text class="s" x="787" y="132" text-anchor="middle">a single leader</text>
+  <text class="s" x="787" y="150" text-anchor="middle">all 20 writes in place</text>
+  <path class="arrow" d="M672,118 L708,118"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li>The eu server was left running, but its traffic to the other regions was cut with a firewall (<code>iptables</code>, on the WireGuard interface).</li>
+      <li>Writes were sent both to the isolated eu and to the majority side.</li>
+      <li>After 130 s the link was opened again.</li>
+      <li>We checked how many leaders there were and which writes remained.</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <ul>
+      <li>The isolated eu acknowledged <b>none</b> of the 43 writes and stopped being the leader.</li>
+      <li>The majority elected us-eu as leader in 39 s and acknowledged 20 writes.</li>
+      <li>Meanwhile the eu user could log in through us.</li>
+      <li>When the link came back, eu-eu rejoined as a standby. There was a single leader and all 20 writes were there.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Why it matters:</b> This is the most dangerous case in distributed systems. If both sides had accepted writes, the data would have been mixed up and one side's writes deleted later. Majority voting in etcd prevents this: the side without a majority doesn't accept writes.</p>
+</div>
+
+<!-- 11.6 -->
+<div class="test">
+<h3>11.6 Losing a region under load (failover-load eu) <span class="pass">PASSED</span></h3>
+<p class="q"><b>Question:</b> If a region dies while real traffic is flowing, how many errors do users see?</p>
+<div class="fig">
+<svg viewBox="0 0 880 250" role="img" aria-label="Losing a region under load">
+  <rect class="ext" x="20" y="70" width="130" height="56" rx="8"/>
+  <text class="t" x="85" y="93" text-anchor="middle">k6</text>
+  <text class="s" x="85" y="111" text-anchor="middle">50 requests/s · 300 s</text>
+  <rect class="edge" x="220" y="70" width="130" height="56" rx="8"/>
+  <text class="t" x="285" y="93" text-anchor="middle">us Envoy</text>
+  <text class="s" x="285" y="111" text-anchor="middle">for eu users</text>
+  <path class="arrow" d="M152,98 L218,98"/>
+
+  <rect class="okbox" x="430" y="10" width="200" height="40" rx="8"/><text class="lab" x="530" y="35" text-anchor="middle">public · 9651 requests · <tspan font-weight="700">0 errors</tspan></text>
+  <rect class="okbox" x="430" y="58" width="200" height="40" rx="8"/><text class="lab" x="530" y="83" text-anchor="middle">private · 2367 requests · <tspan font-weight="700">0 errors</tspan></text>
+  <rect class="svc" x="430" y="110" width="200" height="40" rx="8"/><text class="lab" x="530" y="135" text-anchor="middle">home · 2983 requests · 333 errors</text>
+  <path class="arrow" d="M352,88 L428,32"/>
+  <path class="arrow" d="M352,96 L428,78"/>
+  <path class="arrow" d="M352,108 L428,128"/>
+
+  <rect class="down" x="700" y="90" width="160" height="40" rx="8"/><text class="lab" x="780" y="115" text-anchor="middle">eu leader · off at 65 s</text>
+  <path class="cut" d="M632,128 L698,112"/>
+
+  <!-- timeline -->
+  <text class="s" x="20" y="185">timeline (home route)</text>
+  <rect x="20" y="195" width="840" height="18" rx="4" style="fill:var(--okbg);stroke:var(--ok)"/>
+  <rect x="213" y="195" width="87" height="18" style="fill:var(--badbg);stroke:var(--bad)"/>
+  <line x1="204" y1="190" x2="204" y2="220" stroke="var(--fg)" stroke-width="1.5"/>
+  <text class="s" x="20" y="235">0 s</text>
+  <text class="s" x="200" y="235" text-anchor="end">65 s: eu off</text>
+  <text class="s" x="306" y="235">69–100 s: electing a leader (30.8 s of errors)</text>
+  <text class="s" x="860" y="235" text-anchor="end">300 s</text>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li>50 requests a second were sent through us for 5 minutes, on behalf of users who live in eu.</li>
+      <li>At second 65 the eu server was powered off.</li>
+      <li>For every route we recorded which seconds had errors.</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <ul>
+      <li><b>public and private: 12,018 requests, 0 errors.</b> These requests don't need the data, so us kept answering them.</li>
+      <li><b>home:</b> because it writes to eu's data, it returned errors for 30.8 s until the new leader was elected. Then it fully recovered.</li>
+      <li>At the end of the test every route was working.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Why it matters:</b> The impact of losing a region was limited to requests that write to that region's data, and it lasted only as long as the leader election. Everything else ran without interruption.</p>
+</div>
+
+<!-- 11.7 -->
+<div class="test">
+<h3>11.7 Losing the majority (quorum ap) <span class="pass">7/7 PASSED</span></h3>
+<p class="q"><b>Question:</b> If two regions go at once, what does the one left do?</p>
+<div class="fig">
+<svg viewBox="0 0 880 200" role="img" aria-label="Losing the majority">
+  <rect class="down" x="20" y="20" width="160" height="56" rx="10"/><text class="t" x="100" y="44" text-anchor="middle">eu</text><text class="s" x="100" y="62" text-anchor="middle">powered off</text>
+  <rect class="down" x="20" y="110" width="160" height="56" rx="10"/><text class="t" x="100" y="134" text-anchor="middle">us</text><text class="s" x="100" y="152" text-anchor="middle">powered off</text>
+  <rect class="data" x="290" y="60" width="180" height="70" rx="10"/><text class="t" x="380" y="86" text-anchor="middle">ap (alone)</text><text class="s" x="380" y="104" text-anchor="middle">etcd: 1/3 votes, no majority</text>
+  <path class="cut" d="M182,48 L288,82"/>
+  <path class="cut" d="M182,138 L288,110"/>
+
+  <rect class="okbox" x="560" y="10" width="300" height="38" rx="8"/><text class="lab" x="710" y="34" text-anchor="middle">writes not accepted ✓ (unsafe)</text>
+  <rect class="okbox" x="560" y="56" width="300" height="38" rx="8"/><text class="lab" x="710" y="80" text-anchor="middle">existing tenant kept being served ✓</text>
+  <rect class="okbox" x="560" y="102" width="300" height="38" rx="8"/><text class="lab" x="710" y="126" text-anchor="middle">login: a clean 503 answer ✓</text>
+  <rect class="okbox" x="560" y="148" width="300" height="38" rx="8"/><text class="lab" x="710" y="172" text-anchor="middle">79 s later: everything back ✓</text>
+  <path class="arrow" d="M472,80 L558,30"/>
+  <path class="arrow" d="M472,90 L558,75"/>
+  <path class="arrow" d="M472,100 L558,120"/>
+  <path class="arrow" d="M472,112 L558,165"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li>eu and us were powered off at the same time; ap was left alone.</li>
+      <li>We tried writing and logging in on ap, and sent requests to an existing tenant.</li>
+      <li>After 79 s eu and us were turned back on.</li>
+      <li>We checked that the tenant was served in all three regions.</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <ul>
+      <li>Without a majority, ap <b>acknowledged no writes</b>.</li>
+      <li>Existing tenants kept being served in ap.</li>
+      <li>Login returned a clean "503: can't serve right now" answer instead of an error page.</li>
+      <li>When the majority came back, ap accepted writes again; the tenant was served in eu, us and ap.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Why it matters:</b> The rule "reject a write rather than write wrong data" held even in the worst case. The read side kept serving.</p>
+</div>
+
+<!-- 11.8 -->
+<div class="test">
+<h3>11.8 Losing the control-plane (control-plane us) <span class="pass">6/6 PASSED</span></h3>
+<p class="q"><b>Question:</b> If the control-plane that hands out config to the Envoys dies, can new services still go live, and do the existing ones keep working?</p>
+<div class="fig">
+<svg viewBox="0 0 880 180" role="img" aria-label="Losing the control-plane">
+  <rect class="edge" x="20" y="60" width="150" height="56" rx="8"/><text class="t" x="95" y="83" text-anchor="middle">Envoy · us</text><text class="s" x="95" y="101" text-anchor="middle">gets config via xDS</text>
+  <rect class="down" x="260" y="15" width="180" height="50" rx="8"/><text class="t" x="350" y="37" text-anchor="middle">control-plane</text><text class="s" x="350" y="53" text-anchor="middle">killed (docker kill)</text>
+  <rect class="svc" x="260" y="110" width="180" height="50" rx="8"/><text class="t" x="350" y="132" text-anchor="middle">control-plane-2</text><text class="s" x="350" y="148" text-anchor="middle">took over</text>
+  <path class="cut" d="M172,78 L258,42"/>
+  <path class="arrow2" d="M172,98 L258,134"/>
+  <text class="lab" x="95" y="40" text-anchor="middle">noticed in 10 s</text>
+
+  <rect class="ext" x="520" y="110" width="150" height="50" rx="8"/><text class="t" x="595" y="132" text-anchor="middle">new tenant</text><text class="s" x="595" y="148" text-anchor="middle">through the broker</text>
+  <path class="arrow" d="M518,135 L442,135"/>
+  <rect class="okbox" x="720" y="60" width="145" height="56" rx="8"/><text class="t" x="792" y="83" text-anchor="middle">live in 2.6 s</text><text class="s" x="792" y="101" text-anchor="middle">old tenants working</text>
+  <path class="arrow" d="M442,120 C560,80 640,85 718,88"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li>The control-plane in us was suddenly killed.</li>
+      <li>We measured how long Envoy took to notice.</li>
+      <li>Meanwhile a new tenant was created and we measured how long it took to go live.</li>
+      <li>Requests were sent to an existing tenant.</li>
+      <li>The same test was repeated for the other copy (control-plane-2).</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <table>
+      <tr><th>Killed</th><th>Noticed</th><th>New tenant</th><th>Old tenant</th></tr>
+      <tr><td>control-plane</td><td>10 s</td><td>2.6 s</td><td>worked</td></tr>
+      <tr><td>control-plane-2</td><td>9 s</td><td>4.1 s</td><td>worked</td></tr>
+    </table>
+  </div>
+</div>
+<p class="why"><b>Why it matters:</b> Envoy keeps its config in its own memory, so traffic doesn't stop even if the control-plane dies. Thanks to the second copy, registering new services didn't stop either.</p>
+</div>
+
+<!-- 11.9 -->
+<div class="test">
+<h3>11.9 Security <span class="pass">42/42 PASSED</span></h3>
+<p class="q"><b>Question:</b> Can a malicious user or tenant trick the platform? When a token is revoked or a user is banned, how fast does it take effect everywhere?</p>
+
+<p class="subt">a) Fake identity headers (16 checks)</p>
+<div class="fig">
+<svg viewBox="0 0 880 150" role="img" aria-label="Fake identity headers">
+  <rect class="down" x="20" y="45" width="170" height="60" rx="8"/><text class="t" x="105" y="68" text-anchor="middle">Attacker</text><text class="s" x="105" y="86" text-anchor="middle">x-user-id: admin …</text>
+  <rect class="edge" x="270" y="45" width="170" height="60" rx="8"/><text class="t" x="355" y="68" text-anchor="middle">Envoy + sidecar</text><text class="s" x="355" y="86" text-anchor="middle">removes 8 internal headers</text>
+  <rect class="ext" x="520" y="45" width="150" height="60" rx="8"/><text class="t" x="595" y="68" text-anchor="middle">backend (echo)</text><text class="s" x="595" y="86" text-anchor="middle">reports what it sees</text>
+  <rect class="okbox" x="730" y="45" width="135" height="60" rx="8"/><text class="t" x="797" y="68" text-anchor="middle">only the real</text><text class="s" x="797" y="86" text-anchor="middle">identity arrived</text>
+  <path class="arrow" d="M192,75 L268,75"/>
+  <path class="arrow" d="M442,75 L518,75"/>
+  <path class="arrow" d="M672,75 L728,75"/>
+  <text class="s" x="440" y="135" text-anchor="middle">x-user-id · x-user-name · x-user-role · x-user-home-region · x-user-scopes · x-user-auth · x-target-region · x-triedge-hop</text>
+</svg>
+</div>
+<ul>
+  <li>None of the fake headers reached the backend. For a logged-in user, the backend saw the <b>real</b> user ID, role and name.</li>
+  <li>The visitor's platform token was not sent to the tenant's backend.</li>
+  <li>Fake headers alone couldn't get into a private route (401).</li>
+</ul>
+
+<p class="subt">b) Attempts to reach inside (8 checks)</p>
+<div class="fig">
+<svg viewBox="0 0 880 170" role="img" aria-label="Attempts to route to internal addresses">
+  <rect class="down" x="20" y="55" width="170" height="60" rx="8"/><text class="t" x="105" y="78" text-anchor="middle">Bad tenant</text><text class="s" x="105" y="96" text-anchor="middle">"my backend: 10.66.0.1:2379"</text>
+  <rect class="svc" x="270" y="55" width="180" height="60" rx="8"/><text class="t" x="360" y="78" text-anchor="middle">broker + control-plane</text><text class="s" x="360" y="96" text-anchor="middle">address and domain check</text>
+  <rect class="okbox" x="530" y="55" width="130" height="60" rx="8"/><text class="t" x="595" y="78" text-anchor="middle">rejected</text><text class="s" x="595" y="96" text-anchor="middle">no tenant created</text>
+  <path class="arrow" d="M192,85 L268,85"/>
+  <path class="arrow" d="M452,85 L528,85"/>
+  <text class="lab" x="700" y="30">Targets tried:</text>
+  <text class="s" x="700" y="50">identity (WireGuard)</text>
+  <text class="s" x="700" y="68">etcd</text>
+  <text class="s" x="700" y="86">admin port 9100</text>
+  <text class="s" x="700" y="104">cloud metadata 169.254.169.254</text>
+  <text class="s" x="700" y="122">nip.io / localtest.me</text>
+  <text class="s" x="700" y="140">(domains that lead inside)</text>
+</svg>
+</div>
+<ul>
+  <li><b>All 7 addresses</b> pointing inside were rejected when the tenant was created. That includes "harmless-looking" domains: names that look like normal addresses from outside but lead inside.</li>
+  <li>A normal backend (echo) worked without problems.</li>
+</ul>
+
+<p class="subt">c) Token revocation and user bans (18 checks)</p>
+<div class="fig">
+<svg viewBox="0 0 880 190" role="img" aria-label="Token revocation and bans">
+  <rect class="ext" x="20" y="65" width="150" height="56" rx="8"/><text class="t" x="95" y="88" text-anchor="middle">admin in eu</text><text class="s" x="95" y="106" text-anchor="middle">bans an ap user</text>
+  <rect class="svc" x="240" y="65" width="140" height="56" rx="8"/><text class="t" x="310" y="88" text-anchor="middle">identity</text><text class="s" x="310" y="106" text-anchor="middle">writes to the ap cluster</text>
+  <rect class="data" x="450" y="65" width="140" height="56" rx="8"/><text class="t" x="520" y="88" text-anchor="middle">outbox event</text><text class="s" x="520" y="106" text-anchor="middle">flows to the regions</text>
+  <rect class="edge" x="660" y="10" width="205" height="46" rx="8"/><text class="lab" x="762" y="38" text-anchor="middle">sidecar eu · rejected: 117 ms</text>
+  <rect class="edge" x="660" y="70" width="205" height="46" rx="8"/><text class="lab" x="762" y="98" text-anchor="middle">sidecar us · rejected: 287 ms</text>
+  <rect class="edge" x="660" y="130" width="205" height="46" rx="8"/><text class="lab" x="762" y="158" text-anchor="middle">sidecar ap · rejected: 406 ms</text>
+  <path class="arrow" d="M172,93 L238,93"/>
+  <path class="arrow" d="M382,93 L448,93"/>
+  <path class="arrow" d="M592,85 L658,35"/>
+  <path class="arrow" d="M592,93 L658,93"/>
+  <path class="arrow" d="M592,101 L658,152"/>
+</svg>
+</div>
+<table>
+  <tr><th>Event</th><th>eu</th><th>us</th><th>ap</th></tr>
+  <tr><td>A new token created in us starts working</td><td>312 ms</td><td>298 ms</td><td>919 ms</td></tr>
+  <tr><td>A revoked token is rejected</td><td>693 ms</td><td>439 ms</td><td>584 ms</td></tr>
+  <tr><td>A banned user's session is rejected</td><td>117 ms</td><td>287 ms</td><td>406 ms</td></tr>
+  <tr><td>A banned user's token is rejected</td><td>265 ms</td><td>463 ms</td><td>551 ms</td></tr>
+</table>
+<p class="why"><b>Why it matters:</b> Bans and revocations took effect on all three continents in <b>under 1 second</b>, and the banned user couldn't log in again (403). A new token isn't rejected on its first request thanks to the sidecar's path of asking the database.</p>
+</div>
+
+<!-- 11.10 -->
+<div class="test">
+<h3>11.10 Rolling update (rolling us) <span class="pass">PASSED</span></h3>
+<p class="q"><b>Question:</b> If services are restarted one by one while a new version is rolled out, do users see errors?</p>
+<div class="fig">
+<svg viewBox="0 0 880 210" role="img" aria-label="Rolling update">
+  <text class="t" x="20" y="40">eu</text><text class="t" x="20" y="95">us</text><text class="t" x="20" y="150">ap</text>
+  <g>
+    <rect class="svc" x="60" y="22" width="92" height="28" rx="5"/><text class="s" x="106" y="40" text-anchor="middle">identity, -2</text>
+    <rect class="edge" x="160" y="22" width="92" height="28" rx="5"/><text class="s" x="206" y="40" text-anchor="middle">sidecar, -2</text>
+    <rect class="svc" x="260" y="22" width="92" height="28" rx="5"/><text class="s" x="306" y="40" text-anchor="middle">broker, -2</text>
+    <rect class="svc" x="360" y="22" width="110" height="28" rx="5"/><text class="s" x="415" y="40" text-anchor="middle">control-plane, -2</text>
+  </g>
+  <g>
+    <rect class="svc" x="60" y="77" width="92" height="28" rx="5"/><text class="s" x="106" y="95" text-anchor="middle">identity, -2</text>
+    <rect class="edge" x="160" y="77" width="92" height="28" rx="5"/><text class="s" x="206" y="95" text-anchor="middle">sidecar, -2</text>
+    <rect class="svc" x="260" y="77" width="92" height="28" rx="5"/><text class="s" x="306" y="95" text-anchor="middle">broker, -2</text>
+    <rect class="svc" x="360" y="77" width="110" height="28" rx="5"/><text class="s" x="415" y="95" text-anchor="middle">control-plane, -2</text>
+  </g>
+  <g>
+    <rect class="svc" x="60" y="132" width="92" height="28" rx="5"/><text class="s" x="106" y="150" text-anchor="middle">identity, -2</text>
+    <rect class="edge" x="160" y="132" width="92" height="28" rx="5"/><text class="s" x="206" y="150" text-anchor="middle">sidecar, -2</text>
+    <rect class="svc" x="260" y="132" width="92" height="28" rx="5"/><text class="s" x="306" y="150" text-anchor="middle">broker, -2</text>
+    <rect class="svc" x="360" y="132" width="110" height="28" rx="5"/><text class="s" x="415" y="150" text-anchor="middle">control-plane, -2</text>
+  </g>
+  <path class="arrow" d="M60,185 L470,185"/>
+  <text class="s" x="265" y="203" text-anchor="middle">24 services restarted in turn · one every 16–26 s</text>
+
+  <rect class="ext" x="540" y="20" width="140" height="50" rx="8"/><text class="t" x="610" y="42" text-anchor="middle">k6</text><text class="s" x="610" y="58" text-anchor="middle">50 requests/s · 559 s</text>
+  <rect class="okbox" x="540" y="90" width="320" height="34" rx="6"/><text class="lab" x="700" y="112" text-anchor="middle">public · 17,945 requests · <tspan font-weight="700">0 errors</tspan></text>
+  <rect class="okbox" x="540" y="130" width="320" height="34" rx="6"/><text class="lab" x="700" y="152" text-anchor="middle">private · 4467 requests · <tspan font-weight="700">0 errors</tspan></text>
+  <rect class="okbox" x="540" y="170" width="320" height="34" rx="6"/><text class="lab" x="700" y="192" text-anchor="middle">home · 5520 requests · <tspan font-weight="700">0 errors</tspan> (62 before)</text>
+  <path class="arrow" d="M610,72 L610,88"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li>50 requests a second were sent through us on behalf of eu users.</li>
+      <li>Meanwhile the 24 services in the three regions were restarted one by one: identity, sidecar, broker and control-plane, two copies of each.</li>
+      <li>The time of every restart was marked and compared with the errors.</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <ul>
+      <li><b>None</b> of the 27,932 requests failed.</li>
+      <li>In the previous run the home route returned errors for 5.2 s while the eu broker restarted. After a second copy was added to the path to other regions, those errors were gone.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Why it matters:</b> The platform can be updated without users noticing anything. Two copies, health checks and services letting go of traffic before shutting down (drain) make this possible together.</p>
+</div>
+
+<!-- 11.11 -->
+<div class="test">
+<h3>11.11 Packet loss (lossy) <span class="pass">PASSED</span></h3>
+<p class="q"><b>Question:</b> If the network between continents gets worse (packet loss, jittery latency), does the system hold up?</p>
+<div class="fig">
+<svg viewBox="0 0 880 170" role="img" aria-label="Packet loss">
+  <rect class="data" x="20" y="60" width="120" height="50" rx="8"/><text class="t" x="80" y="90" text-anchor="middle">eu</text>
+  <rect class="data" x="300" y="10" width="120" height="50" rx="8"/><text class="t" x="360" y="40" text-anchor="middle">us</text>
+  <rect class="data" x="300" y="110" width="120" height="50" rx="8"/><text class="t" x="360" y="140" text-anchor="middle">ap</text>
+  <path class="bad2" d="M142,78 L298,38"/>
+  <path class="bad2" d="M142,92 L298,132"/>
+  <path class="bad2" d="M360,62 L360,108"/>
+  <text class="lab" x="190" y="30" text-anchor="middle" style="fill:var(--bad)">2% loss + jitter</text>
+  <text class="lab" x="190" y="150" text-anchor="middle" style="fill:var(--bad)">2% loss + jitter</text>
+
+  <rect class="ext" x="500" y="20" width="140" height="50" rx="8"/><text class="t" x="570" y="42" text-anchor="middle">k6</text><text class="s" x="570" y="58" text-anchor="middle">50 requests/s · 120 s</text>
+  <rect class="okbox" x="500" y="95" width="360" height="50" rx="8"/><text class="t" x="680" y="117" text-anchor="middle">6001 requests · 0 errors</text><text class="s" x="680" y="135" text-anchor="middle">every database standby kept streaming</text>
+  <path class="arrow" d="M570,72 L570,93"/>
+</svg>
+</div>
+<ul>
+  <li><b>How we did it:</b> On the WireGuard interface of the three servers, Linux's network impairment tool (<code>tc netem</code>) deliberately dropped 2% of packets and added 10 ms ± 10 ms of jitter. Traffic was sent for 2 minutes meanwhile.</li>
+  <li><b>Result:</b> 6001 requests on the home, private and public routes, <b>0 errors</b>. All database copies kept streaming.</li>
+  <li><b>Why it matters:</b> The internet is never perfect. Thanks to lost packets being resent and connections being managed carefully, users didn't feel it.</li>
+</ul>
+</div>
+
+<!-- 11.12 -->
+<div class="test">
+<h3>11.12 Full disk (disk-full eu) <span class="pass">5/5 PASSED</span></h3>
+<p class="q"><b>Question:</b> If a region's disk fills up completely, is data lost, and can the system recover by itself?</p>
+<div class="fig">
+<svg viewBox="0 0 880 220" role="img" aria-label="Full disk">
+  <text class="lab" x="20" y="25">eu disk</text>
+  <rect x="20" y="35" width="220" height="26" rx="5" style="fill:var(--badbg);stroke:var(--bad)"/>
+  <text class="lab" x="130" y="53" text-anchor="middle" font-weight="700">75G / 75G · 100%</text>
+
+  <rect class="down" x="20" y="90" width="220" height="56" rx="8"/><text class="t" x="130" y="113" text-anchor="middle">eu Postgres stopped</text><text class="s" x="130" y="131" text-anchor="middle">can't write to disk</text>
+  <path class="arrow" d="M130,63 L130,88"/>
+
+  <rect class="data" x="320" y="90" width="200" height="56" rx="8"/><text class="t" x="420" y="113" text-anchor="middle">us-eu became leader</text><text class="s" x="420" y="131" text-anchor="middle">after 92 s</text>
+  <path class="arrow" d="M242,118 L318,118"/>
+  <rect class="okbox" x="320" y="10" width="200" height="56" rx="8"/><text class="t" x="420" y="33" text-anchor="middle">all 50 writes</text><text class="s" x="420" y="51" text-anchor="middle">on the new leader ✓</text>
+  <path class="arrow" d="M420,88 L420,68"/>
+  <rect class="okbox" x="320" y="160" width="200" height="50" rx="8"/><text class="t" x="420" y="182" text-anchor="middle">login worked ✓</text><text class="s" x="420" y="198" text-anchor="middle">eu user, through us</text>
+  <path class="arrow" d="M420,148 L420,158"/>
+
+  <rect class="ext" x="600" y="20" width="260" height="46" rx="8"/><text class="t" x="730" y="40" text-anchor="middle">disk freed</text><text class="s" x="730" y="56" text-anchor="middle">after 98 s</text>
+  <rect class="okbox" x="600" y="90" width="260" height="56" rx="8"/><text class="t" x="730" y="113" text-anchor="middle">eu-eu came back on its own</text><text class="s" x="730" y="131" text-anchor="middle">as a standby</text>
+  <rect class="okbox" x="600" y="160" width="260" height="50" rx="8"/><text class="t" x="730" y="182" text-anchor="middle">all services + etcd 3/3 ✓</text><text class="s" x="730" y="198" text-anchor="middle">the timer starts what crashed</text>
+  <path class="arrow" d="M730,68 L730,88"/>
+  <path class="arrow" d="M730,148 L730,158"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>How we did it</b>
+    <ol>
+      <li>50 writes were made to eu and all were acknowledged.</li>
+      <li>eu's disk was filled to 100% with a file.</li>
+      <li>We waited for the leader to move to another region and for login to work.</li>
+      <li>After 98 s the disk was freed.</li>
+      <li>We checked that all services in eu were running and all three etcd members were healthy.</li>
+    </ol>
+  </div>
+  <div><b>Result</b>
+    <ul>
+      <li>Leadership moved to us in <b>92 s</b>; all 50 writes were kept.</li>
+      <li>While the disk was full, eu users could log in through us.</li>
+      <li>Once the disk was freed, eu came back without anyone touching it: all services were running and etcd was 3/3 healthy.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Why it matters:</b> In an earlier attempt etcd crashed when the disk filled up and Docker never started it again. Now every server has a timer that checks for crashed services every 30 s and starts them. The test now also checks separately that etcd came back.</p>
+</div>
+
+<!-- 11.13 -->
+<div class="test">
+<h3>11.13 Load <span class="pass">PASSED</span></h3>
+<p class="q"><b>Question:</b> How fast does the system answer while every request goes through an identity check?</p>
+<div class="fig">
+<svg viewBox="0 -40 880 190" role="img" aria-label="Load test">
+  <rect class="ext" x="20" y="45" width="140" height="56" rx="8"/><text class="t" x="90" y="68" text-anchor="middle">k6 (us)</text><text class="s" x="90" y="86" text-anchor="middle">50 requests/s · 1 min</text>
+  <rect class="edge" x="230" y="45" width="130" height="56" rx="8"/><text class="t" x="295" y="78" text-anchor="middle">Envoy</text>
+  <rect class="edge" x="215" y="-36" width="160" height="30" rx="8"/><text class="lab" x="295" y="-16" text-anchor="middle">sidecar (identity check)</text>
+  <rect class="ext" x="430" y="45" width="130" height="56" rx="8"/><text class="t" x="495" y="68" text-anchor="middle">echo</text><text class="s" x="495" y="86" text-anchor="middle">tenant backend</text>
+  <path class="arrow" d="M162,73 L228,73"/>
+  <path class="arrow2" d="M295,-3 L295,42"/>
+  <path class="arrow" d="M362,73 L428,73"/>
+  <text class="s" x="195" y="118" text-anchor="middle">80% public · 20% private</text>
+  <rect class="okbox" x="620" y="20" width="245" height="110" rx="8"/>
+  <text class="t" x="742" y="44" text-anchor="middle">3009 requests · 0% errors</text>
+  <text class="lab" x="742" y="68" text-anchor="middle">median (p50): 1.27 ms</text>
+  <text class="lab" x="742" y="88" text-anchor="middle">95% (p95): 2.98 ms</text>
+  <text class="lab" x="742" y="108" text-anchor="middle">99% (p99): 5.1 ms</text>
+  <path class="arrow" d="M562,73 L618,73"/>
+</svg>
+</div>
+<ul>
+  <li><b>How we did it:</b> k6 in us sent 50 requests a second for 1 minute. 20% of the requests went to the route that needs a token, so each of them went through the sidecar's identity check.</li>
+  <li><b>Result:</b> 3009 requests, 0 errors. All 3001 checks passed. 95% of requests were answered in under 3 ms; the target was 200 ms.</li>
+  <li><b>Why it matters:</b> Because the sidecar makes every decision from memory, the identity check adds almost no time.</li>
+</ul>
+</div>
+
+<!-- 11.14 -->
+<div class="test">
+<h3>11.14 Long-running traffic (soak, 30 min) <span class="pass">PASSED</span></h3>
+<p class="q"><b>Question:</b> Does the system slow down when it runs for a long time? Are there memory leaks or connections piling up?</p>
+<div class="fig">
+<svg viewBox="0 0 880 190" role="img" aria-label="Soak test">
+  <rect class="ext" x="20" y="10" width="150" height="46" rx="8"/><text class="lab" x="95" y="38" text-anchor="middle">k6 → 50 requests/s</text>
+  <rect class="ext" x="20" y="72" width="150" height="46" rx="8"/><text class="lab" x="95" y="100" text-anchor="middle">k6 → 50 requests/s</text>
+  <rect class="ext" x="20" y="134" width="150" height="46" rx="8"/><text class="lab" x="95" y="162" text-anchor="middle">k6 → 50 requests/s</text>
+  <rect class="edge" x="240" y="10" width="120" height="46" rx="8"/><text class="t" x="300" y="38" text-anchor="middle">eu</text>
+  <rect class="edge" x="240" y="72" width="120" height="46" rx="8"/><text class="t" x="300" y="100" text-anchor="middle">us</text>
+  <rect class="edge" x="240" y="134" width="120" height="46" rx="8"/><text class="t" x="300" y="162" text-anchor="middle">ap</text>
+  <path class="arrow" d="M172,33 L238,33"/>
+  <path class="arrow" d="M172,95 L238,95"/>
+  <path class="arrow" d="M172,157 L238,157"/>
+  <rect class="okbox" x="430" y="10" width="435" height="46" rx="8"/><text class="lab" x="647" y="38" text-anchor="middle">90,010 requests · 0.000% errors · p95 3.6 ms · p99 5.8 ms</text>
+  <rect class="okbox" x="430" y="72" width="435" height="46" rx="8"/><text class="lab" x="647" y="100" text-anchor="middle">90,010 requests · 0.000% errors · p95 2.3 ms · p99 4.1 ms</text>
+  <rect class="okbox" x="430" y="134" width="435" height="46" rx="8"/><text class="lab" x="647" y="162" text-anchor="middle">90,010 requests · 0.000% errors · p95 5.2 ms · p99 7.8 ms</text>
+  <path class="arrow" d="M362,33 L428,33"/>
+  <path class="arrow" d="M362,95 L428,95"/>
+  <path class="arrow" d="M362,157 L428,157"/>
+</svg>
+</div>
+<ul>
+  <li><b>How we did it:</b> 50 requests a second were sent to each of the three regions at once for 30 minutes. At the end of the test the memory use of every service was recorded too.</li>
+  <li><b>Result:</b> <b>270,030 requests, 0 errors</b> in total. Response times stayed flat from start to finish. Service memory stayed under its limit; for example identity used ~330 MB of its 512 MB limit.</li>
+  <li><b>Why it matters:</b> Short tests don't show some problems. Memory leaks, connections that never close and overflowing queues only show up after running for a long time. No sign of any of them appeared in 30 minutes.</li>
+</ul>
+</div>
+
+<!-- 12 -->
+<h2 id="kod">12. Code layout</h2>
+<pre class="tree">tri-edge/
+├── services/
+│   ├── identity/        sign-up, login, JWT, PAT, bans
+│   ├── edge-sidecar/    Envoy's identity and permission decisions
+│   │   ├── auth/          JWT and PAT verification (PatValidator)
+│   │   ├── directory/     in-memory identity directory, outbox follower, PrimaryPatLookup
+│   │   ├── routing/       where the database leaders are (LeaderCache), target region
+│   │   └── grpc/          server answering Envoy's ext_authz calls
+│   ├── broker/          Open Service Broker API, job queue, worker
+│   ├── control-plane/   from tenant to Envoy config
+│   │   ├── source/        reads tenants from the database and the outbox
+│   │   ├── render/        generates Envoy config (ConfigRenderer)
+│   │   ├── validate/      tries it with a real Envoy, checks domain ownership
+│   │   ├── xds/           sends config to the Envoys live, tracks ACKs
+│   │   └── report/        writes "live" status to etcd
+│   └── echo/            sample backend for testing
+├── libs/
+│   ├── common/          database connections, outbox, etcd client, leader lookup
+│   └── tenant-spec/     the format and rules of a tenant definition
+├── db/                  database schemas and migrations
+├── envoy/               Envoy's bootstrap config
+├── deploy/
+│   ├── local/           three-region rehearsal on the Mac
+│   └── hetzner/         real servers
+│       ├── regions.sh     setup, heal, delete
+│       ├── scenarios.sh   partition, full disk, packet loss… scenarios
+│       ├── run-tests.sh   25-step full test
+│       ├── patroni.yml    database cluster settings
+│       └── region.compose.yaml  services running in each region
+├── tests/
+│   ├── e2e/             end to end (Playwright): tenant lifecycle, region loss
+│   ├── region-loss/     test that counts that acknowledged writes aren't lost
+│   └── load/            k6 load tests
+└── observability/       Prometheus, Grafana dashboards, alerts</pre>
+<p>The project has 365 Java tests: unit tests and integration tests that run against real Envoy, PostgreSQL and etcd. On top of these there are end-to-end tests and the 25-step full test on Hetzner.</p>
+
+
+<footer>tri-edge · Design idea: Vasilios Syrakis and the Atlassian edge team · This page is based on the test results of 5 December 2026.</footer>
+</main>
+</body>
+</html>
