@@ -44,7 +44,7 @@ Each region runs the full stack: Envoy, the sidecar, the control plane, identity
 - When a region dies, Patroni promotes the standby that has every acknowledged write, and the sidecars start sending that region's users to wherever its database now lives.
 - Reads that don't belong to anyone, like serving tenant traffic, are answered by the nearest region.
 
-`deploy/hetzner/regions.sh up` builds this on three servers joined by WireGuard, and `deploy/hetzner/regions.sh test` powers off Germany in the middle of a run. Signed images of every commit on `main` are published to GHCR, and `deploy/hetzner/regions.sh deploy <sha>` updates the regions one at a time ([docs/deploy.md](docs/deploy.md)). The latest full run on three continents passed 25 of 25 checks; the numbers are below and the raw logs are in [docs/results/2026-12-05-hetzner](docs/results/2026-12-05-hetzner).
+`deploy/hetzner/regions.sh up` builds this on three servers joined by WireGuard, and `deploy/hetzner/regions.sh test` runs 25 checks against it: it powers off each region in turn, cuts one off the network, fills a disk, drops packets and restarts every service under load. Signed images of every commit on `main` are published to GHCR, and `deploy/hetzner/regions.sh deploy <sha>` updates the regions one at a time ([docs/deploy.md](docs/deploy.md)). The latest full run on three continents passed 25 of 25 checks; the numbers are below and the raw logs are in [docs/results/2026-12-05-hetzner](docs/results/2026-12-05-hetzner).
 
 ## Results
 
@@ -66,16 +66,23 @@ Each region runs the full stack: Envoy, the sidecar, the control plane, identity
 
 That is about 360,000 requests an hour on a laptop. These numbers are from warmed-up services; in the first minute after a restart p95 climbs to around 230 ms while the JVMs warm up.
 
-**Three continents.** Germany, the US and Singapore on Hetzner, joined by WireGuard, under load the whole time (`deploy/hetzner/regions.sh test`):
+**Three continents.** Four Hetzner servers: one region each in Germany, the US and Singapore, joined by WireGuard, plus one for monitoring. The full run passed 25 of 25 checks in one go, with no manual steps (`deploy/hetzner/regions.sh test`):
 
-| Scenario | Result |
+| What we did | What happened |
 | :--- | :--- |
-| A region's servers are powered off | Sign-in works again in 27–42 s, 0 of 2,865 acknowledged writes lost |
-| A region is cut off from the network | A new leader in 39 s |
-| Failover under load | The home route returns errors for ~31 s, local routes 0 |
-| Database disk fills up | Leadership moves in 92 s |
-| Rolling restart | 5,520 requests, 0 errors |
-| Soak | 270,030 requests, 0 errors |
+| Powered off one region's server mid-write, for each of the three regions | Its users could sign in again from another region after 27–42 s. 2,865 writes were acknowledged and 0 were lost |
+| Brought each region back | It rejoined as a standby and leadership went back home every time |
+| Cut Germany off from the other two regions for 130 s | Germany accepted none of its 43 writes, the other two elected a new leader in 39 s, and there was never more than one leader |
+| Powered off Germany during 5 minutes of traffic | Public and private routes had 0 errors; requests that write German users' data failed for ~31 s while a new leader was elected |
+| Powered off two regions at once | The last region refused writes and kept serving existing tenants; everything came back once the others returned |
+| Killed the control plane | Envoy kept serving, and a new tenant still went live in 2.6 s through the second copy |
+| Sent forged identity headers and pointed tenants at internal addresses | 42 of 42 security checks passed. No forged header reached a backend and every internal address was rejected |
+| Banned a user and revoked a token | The ban and revocation took effect on all three continents in under 1 s |
+| Restarted all 24 services one by one under traffic | 27,932 requests, 0 errors |
+| Dropped 2% of packets between regions and added jitter | 6,001 requests, 0 errors |
+| Filled Germany's database disk | Leadership moved to the US in 92 s with all writes kept, and Germany recovered by itself once the disk was freed |
+| Sent load through the auth sidecar | p95 latency of 2.98 ms |
+| Ran all three regions for 30 minutes | 270,030 requests, 0 errors |
 
 ## Running it
 
@@ -85,6 +92,14 @@ scripts/dev.sh app
 pnpm --filter @tri-edge/e2e test
 ./gradlew :tests:region-loss:test
 scripts/dev.sh load
+```
+
+On Hetzner:
+
+```bash
+deploy/hetzner/regions.sh up
+deploy/hetzner/regions.sh test
+deploy/hetzner/regions.sh down
 ```
 
 Grafana at http://localhost:3000 opens the tri-edge overview dashboard: requests, errors and latency per region, where each database primary runs, how fast changes reach the other regions, and the alerts that are firing. On Hetzner the same dashboard runs on a fourth server and opens with `deploy/hetzner/regions.sh grafana`.

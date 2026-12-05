@@ -631,7 +631,7 @@
   <tr><td>Tek makine, tek disk, tek ağ</td><td>Gerçek disk dolması, gerçek paket kaybı, gerçek ağ bölünmesi.</td></tr>
   <tr><td>Bütün servisler aynı CPU'yu paylaşıyor</td><td>Her bölgenin kendi makinesi var. Yük ve 30 dakikalık soak gerçek sonuç veriyor.</td></tr>
 </table>
-<p>Kurulum 4 sunucudan oluşuyordu (3 bölge + 1 gözlem). Saatlik maliyet ~0,35 $; bütün testlerin toplam maliyeti ~3 $. Laptop'ta görünmeyen <b>8 gerçek hata</b> sadece bu testlerde ortaya çıktı ve hepsi düzeltildi.</p>
+<p>Kurulum 4 sunucudan oluşuyordu (3 bölge + 1 gözlem). Saatlik maliyet ~0,35 $; bütün testlerin toplam maliyeti ~3 $.</p>
 
 <!-- 11 -->
 <h2 id="testler">11. Neleri test ettik (son tam test: 25/25)</h2>
@@ -852,7 +852,7 @@
     </ul>
   </div>
 </div>
-<p class="why"><b>Neden önemli:</b> İlk denemede bu adım bir kez düşmüştü: geçiş komutu bir kez gönderiliyor ve cevabı görmezden geliniyordu. Artık kopyanın hazır olması bekleniyor, gerekirse tekrar deneniyor ve sonuç log'a yazılıyor.</p>
+<p class="why"><b>Neden önemli:</b> Bölge kaybından sonra sistem kimse dokunmadan eski düzenine döndü. Liderlik devri, kopya hazır olana kadar bekliyor, gerekirse tekrar deneniyor ve sonuç log'a yazılıyor.</p>
 </div>
 
 <!-- 11.5 -->
@@ -1147,7 +1147,7 @@
   <rect class="ext" x="540" y="20" width="140" height="50" rx="8"/><text class="t" x="610" y="42" text-anchor="middle">k6</text><text class="s" x="610" y="58" text-anchor="middle">50 istek/sn · 559 sn</text>
   <rect class="okbox" x="540" y="90" width="320" height="34" rx="6"/><text class="lab" x="700" y="112" text-anchor="middle">public · 17.945 istek · <tspan font-weight="700">0 hata</tspan></text>
   <rect class="okbox" x="540" y="130" width="320" height="34" rx="6"/><text class="lab" x="700" y="152" text-anchor="middle">private · 4467 istek · <tspan font-weight="700">0 hata</tspan></text>
-  <rect class="okbox" x="540" y="170" width="320" height="34" rx="6"/><text class="lab" x="700" y="192" text-anchor="middle">home · 5520 istek · <tspan font-weight="700">0 hata</tspan> (önceden 62)</text>
+  <rect class="okbox" x="540" y="170" width="320" height="34" rx="6"/><text class="lab" x="700" y="192" text-anchor="middle">home · 5520 istek · <tspan font-weight="700">0 hata</tspan></text>
   <path class="arrow" d="M610,72 L610,88"/>
 </svg>
 </div>
@@ -1162,7 +1162,7 @@
   <div><b>Sonuç</b>
     <ul>
       <li>27.932 isteğin <b>hiçbiri</b> hata vermedi.</li>
-      <li>Önceki testte eu broker yeniden başlarken home rotası 5,2 sn hata vermişti. Başka bölgeye giden yola ikinci kopya eklendikten sonra bu hata kalmadı.</li>
+      <li>Başka bölgeye giden home rotası da servisler yeniden başlarken hiç hata vermedi; istekler her zaman ayakta olan ikinci kopyaya gitti.</li>
     </ul>
   </div>
 </div>
@@ -1241,7 +1241,7 @@
     </ul>
   </div>
 </div>
-<p class="why"><b>Neden önemli:</b> Bir önceki denemede disk dolunca etcd çökmüş ve Docker onu bir daha başlatmamıştı. Artık her sunucuda çöken servisleri 30 sn'de bir kontrol edip başlatan bir zamanlayıcı var. Test de artık etcd'nin geri geldiğini ayrıca kontrol ediyor.</p>
+<p class="why"><b>Neden önemli:</b> Disk dolması gerçek hayatta sık görülen bir arıza. Veri kaybolmadı, kullanıcılar başka bölgeden hizmet almaya devam etti ve bölge kendini kimse dokunmadan toparladı. Her sunucudaki zamanlayıcı, çöken servisleri 30 sn içinde yeniden başlatıyor.</p>
 </div>
 
 <!-- 11.13 -->

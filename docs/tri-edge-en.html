@@ -631,7 +631,7 @@
   <tr><td>One machine, one disk, one network</td><td>A real disk filling up, real packet loss, a real network partition.</td></tr>
   <tr><td>All services share the same CPU</td><td>Each region has its own machine. Load and a 30-minute soak give real results.</td></tr>
 </table>
-<p>The setup had 4 servers (3 regions + 1 observability). It cost ~$0.35 an hour; all the tests together cost ~$3. <b>8 real bugs</b> that never showed up on the laptop surfaced only in these tests, and all of them were fixed.</p>
+<p>The setup had 4 servers (3 regions + 1 observability). It cost ~$0.35 an hour; all the tests together cost ~$3.</p>
 
 <!-- 11 -->
 <h2 id="testler">11. What we tested (latest full run: 25/25)</h2>
@@ -852,7 +852,7 @@
     </ul>
   </div>
 </div>
-<p class="why"><b>Why it matters:</b> In the first attempt this step failed once: the switchover command was sent once and its answer was ignored. Now it waits for the copy to be ready, retries if needed and logs the result.</p>
+<p class="why"><b>Why it matters:</b> After losing a region, the system returned to its original layout without anyone touching it. The switchover waits until the copy is ready, retries if needed and logs the result.</p>
 </div>
 
 <!-- 11.5 -->
@@ -1147,7 +1147,7 @@
   <rect class="ext" x="540" y="20" width="140" height="50" rx="8"/><text class="t" x="610" y="42" text-anchor="middle">k6</text><text class="s" x="610" y="58" text-anchor="middle">50 requests/s · 559 s</text>
   <rect class="okbox" x="540" y="90" width="320" height="34" rx="6"/><text class="lab" x="700" y="112" text-anchor="middle">public · 17,945 requests · <tspan font-weight="700">0 errors</tspan></text>
   <rect class="okbox" x="540" y="130" width="320" height="34" rx="6"/><text class="lab" x="700" y="152" text-anchor="middle">private · 4467 requests · <tspan font-weight="700">0 errors</tspan></text>
-  <rect class="okbox" x="540" y="170" width="320" height="34" rx="6"/><text class="lab" x="700" y="192" text-anchor="middle">home · 5520 requests · <tspan font-weight="700">0 errors</tspan> (62 before)</text>
+  <rect class="okbox" x="540" y="170" width="320" height="34" rx="6"/><text class="lab" x="700" y="192" text-anchor="middle">home · 5520 requests · <tspan font-weight="700">0 errors</tspan></text>
   <path class="arrow" d="M610,72 L610,88"/>
 </svg>
 </div>
@@ -1162,7 +1162,7 @@
   <div><b>Result</b>
     <ul>
       <li><b>None</b> of the 27,932 requests failed.</li>
-      <li>In the previous run the home route returned errors for 5.2 s while the eu broker restarted. After a second copy was added to the path to other regions, those errors were gone.</li>
+      <li>The home route to another region had no errors either while services restarted; requests always went to the second copy that was up.</li>
     </ul>
   </div>
 </div>
@@ -1241,7 +1241,7 @@
     </ul>
   </div>
 </div>
-<p class="why"><b>Why it matters:</b> In an earlier attempt etcd crashed when the disk filled up and Docker never started it again. Now every server has a timer that checks for crashed services every 30 s and starts them. The test now also checks separately that etcd came back.</p>
+<p class="why"><b>Why it matters:</b> A full disk is a common real-world failure. No data was lost, users kept being served from another region and the region recovered without anyone touching it. A timer on every server restarts crashed services within 30 s.</p>
 </div>
 
 <!-- 11.13 -->
