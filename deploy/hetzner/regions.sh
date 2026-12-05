@@ -28,7 +28,7 @@ SSH_OPTS=(-i "$STATE/id_ed25519" -o StrictHostKeyChecking=accept-new -o UserKnow
   -o ConnectTimeout=10 -o ServerAliveInterval=15 -o LogLevel=ERROR)
 
 location() {
-  case $1 in eu) echo nbg1 ;; us) echo ash ;; ap) echo sin ;; obs) echo fsn1 ;; esac
+  case $1 in eu) echo nbg1 ;; us) echo ash ;; ap) echo sin ;; obs) echo nbg1 ;; esac
 }
 
 wg_ip() {
@@ -44,8 +44,8 @@ tunnel_port() {
 }
 
 provider_check() {
-  if [[ -z "${HCLOUD_TOKEN:-}" ]]; then
-    echo "Set HCLOUD_TOKEN to a Hetzner Cloud API token first" >&2
+  if [[ -z "${HCLOUD_TOKEN:-}" ]] && [[ -z "$(hcloud context active 2>/dev/null)" ]]; then
+    echo "Set HCLOUD_TOKEN or run 'hcloud context create <name>' with a Hetzner Cloud API token first" >&2
     exit 1
   fi
 }
@@ -182,6 +182,46 @@ open_edge() {
   echo "The edge (8080) is open only to $clients"
 }
 
+setup_keeper() {
+  local region=$1
+  remote "$region" "cat > /usr/local/sbin/triedge-keeper && chmod 755 /usr/local/sbin/triedge-keeper" <<'EOF'
+#!/bin/sh
+now=$(date +%s)
+for id in $(docker ps -aq --filter label=com.docker.compose.project --filter status=exited); do
+  docker inspect -f '{{.HostConfig.RestartPolicy.Name}} {{.State.ExitCode}} {{.State.FinishedAt}} {{.Name}} {{json .State.Error}}' "$id"
+done | while read -r policy code finished name error; do
+  case "$policy" in unless-stopped|always) ;; *) continue ;; esac
+  case "$code" in 0|137|143) [ "$error" = '""' ] && continue ;; esac
+  [ $(( now - $(date -d "$finished" +%s) )) -ge 30 ] || continue
+  logger -t triedge-keeper "starting $name, which exited with $code: $error"
+  docker start "${name#/}" >/dev/null
+done
+EOF
+  remote "$region" "cat > /etc/systemd/system/triedge-keeper.service" <<'EOF'
+[Unit]
+Description=Start services that stopped on their own and that Docker gave up restarting
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/triedge-keeper
+EOF
+  remote "$region" "cat > /etc/systemd/system/triedge-keeper.timer" <<'EOF'
+[Unit]
+Description=Check every 30 s for services that need starting
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
+EOF
+  remote "$region" "systemctl daemon-reload && systemctl enable --now triedge-keeper.timer >/dev/null 2>&1"
+  echo "Keeper is watching the services in $region"
+}
+
 new_secret() {
   test -f "$STATE/secret-$1" || (umask 077 && openssl rand -hex 16 > "$STATE/secret-$1")
 }
@@ -215,7 +255,7 @@ prepare_state() {
 create_servers() {
   local type obs_type
   type=$(server_type "$(location eu)" "$(location us)" "$(location ap)")
-  obs_type=$(server_type "$(location obs)")
+  obs_type=${OBS_TYPE:-$(server_type "$(location obs)")}
   echo "Creating three $type servers and one $obs_type server for observability"
   for region in $NODES; do
     if ! hcloud server describe "$PROJECT-$region" >/dev/null 2>&1; then
@@ -517,6 +557,7 @@ up() {
   done
   each start_apps
   each wait_for_gateway
+  each setup_keeper
   echo "Ready. Next: deploy/hetzner/regions.sh measure, then test-db or test"
 }
 
@@ -613,6 +654,32 @@ except ValueError:
 print(next((m["Role"] + "/" + m["State"] for m in members if m["Member"] == sys.argv[1]), ""))' "$member" || true
 }
 
+switch_home() {
+  local observer=$1 cluster=$2 deadline state answer=""
+  deadline=$(( $(date +%s) + 120 ))
+  while (( $(date +%s) < deadline )); do
+    state=$(member_state "$observer" "$cluster" "$cluster-$cluster")
+    if [[ "$state" == Leader/running ]]; then
+      return
+    fi
+    if [[ "$state" =~ ^(Quorum|Sync)\ Standby/streaming$ ]]; then
+      answer=$(dc "$observer" "exec -T db-$cluster /opt/patroni/bin/patronictl -c /etc/patroni.yml switchover $cluster --candidate $cluster-$cluster --force" 2>&1)
+      echo "$answer" | grep -iE "error|fail|not|switched over|scheduled" | sed "s/^/patroni ($cluster): /"
+      for _ in $(seq 1 15); do
+        state=$(member_state "$observer" "$cluster" "$cluster-$cluster")
+        if [[ "$state" == Leader/running ]]; then
+          return
+        fi
+        sleep 2
+      done
+    fi
+    sleep 5
+  done
+  echo "The switchover of cluster $cluster back to $cluster-$cluster did not finish in 120 s: $state" >&2
+  echo "Last answer from Patroni: ${answer:-none, $cluster-$cluster never joined the quorum}" >&2
+  exit 1
+}
+
 restore_home_leaders() {
   local observer cluster state
   observer=$(any_up)
@@ -630,18 +697,7 @@ restore_home_leaders() {
         echo "$cluster-$cluster is '$state' and cannot lead cluster $cluster again; see deploy/hetzner/regions.sh logs $cluster" >&2
         exit 1
       fi
-      dc "$observer" "exec -T db-$cluster /opt/patroni/bin/patronictl -c /etc/patroni.yml switchover $cluster --candidate $cluster-$cluster --force" >/dev/null
-      for _ in $(seq 1 30); do
-        state=$(member_state "$observer" "$cluster" "$cluster-$cluster")
-        if [[ "$state" == Leader/running ]]; then
-          break
-        fi
-        sleep 2
-      done
-      if [[ "$state" != Leader/running ]]; then
-        echo "The switchover of cluster $cluster back to $cluster-$cluster did not finish: $state" >&2
-        exit 1
-      fi
+      switch_home "$observer" "$cluster"
     fi
   done
   for cluster in $REGIONS; do

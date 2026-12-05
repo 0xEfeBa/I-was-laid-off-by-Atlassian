@@ -1,0 +1,1257 @@
+Waiting for set_firewall_rules (firewall: <firewall-id>) ...
+Waiting for set_firewall_rules (firewall: <firewall-id>) ... done
+Creating three ccx13 servers and one ccx13 server for observability
+Waiting for create_server (server: <eu-server-id>, image: <image-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <eu-server-id>) ...
+Waiting for start_server (server: <eu-server-id>) ...
+Waiting for create_server (server: <us-server-id>, image: <image-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <us-server-id>) ...
+Waiting for start_server (server: <us-server-id>) ...
+Waiting for create_server (server: <ap-server-id>, image: <image-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <ap-server-id>) ...
+Waiting for start_server (server: <ap-server-id>) ...
+Waiting for create_server (server: <obs-server-id>, image: <image-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <obs-server-id>) ...
+Waiting for start_server (server: <obs-server-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <eu-server-id>) ... done
+Waiting for create_server (server: <eu-server-id>, image: <image-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <obs-server-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <us-server-id>) ... done
+Waiting for start_server (server: <eu-server-id>) ... done
+Waiting for create_server (server: <obs-server-id>, image: <image-id>) ... done
+Waiting for create_server (server: <us-server-id>, image: <image-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <ap-server-id>) ... done
+Waiting for start_server (server: <obs-server-id>) ... done
+Waiting for start_server (server: <us-server-id>) ... done
+Waiting for create_server (server: <ap-server-id>, image: <image-id>) ... done
+Waiting for start_server (server: <ap-server-id>) ... done
+Waiting for set_firewall_rules (firewall: <firewall-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <ap-server-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <obs-server-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <eu-server-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <us-server-id>) ...
+Waiting for set_firewall_rules (firewall: <firewall-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <eu-server-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <obs-server-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <us-server-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <ap-server-id>) ... done
+eu is up (<eu-ip>)
+us is up (<us-ip>)
+ap is up (<ap-ip>)
+obs is up (<obs-ip>)
+Waiting for set_firewall_rules (firewall: <firewall-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <obs-server-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <eu-server-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <us-server-id>) ...
+Waiting for apply_firewall (firewall: <firewall-id>, server: <ap-server-id>) ...
+Waiting for set_firewall_rules (firewall: <firewall-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <obs-server-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <eu-server-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <us-server-id>) ... done
+Waiting for apply_firewall (firewall: <firewall-id>, server: <ap-server-id>) ... done
+The edge (8080) is open only to <operator-ip>/32
+WireGuard mesh is up
+Tenant egress rules are set in eu
+Tenant egress rules are set in us
+Tenant egress rules are set in ap
+Uploading 257M to eu
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+Observability is up; open it with deploy/hetzner/regions.sh grafana
+time="2026-12-05T14:49:37Z" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+time="2026-12-05T14:49:38Z" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+time="2026-12-05T14:49:38Z" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+Images built in us
+Images built in eu
+Images built in ap
+etcd cluster is healthy
+etcd authentication is enabled
+Cluster us has its leader in us
+Cluster ap has its leader in ap
+Cluster eu has its leader in eu
+Cluster eu has two streaming replicas
+Cluster us has two streaming replicas
+Cluster ap has two streaming replicas
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Cluster eu is migrated
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Cluster us is migrated
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Cluster ap is migrated
+Gateway in ap: http://<ap-ip>:8080
+Gateway in us: http://<us-ip>:8080
+Gateway in eu: http://<eu-ip>:8080
+Keeper is watching the services in eu
+Keeper is watching the services in us
+Keeper is watching the services in ap
+Ready. Next: deploy/hetzner/regions.sh measure, then test-db or test
+=== UP DONE
+=== status started at 17:55:18
+ID          NAME           STATUS    IPV4             IPV6                      PRIVATE NET   LOCATION   AGE
+<eu-server-id>   tri-edge-eu    running   <eu-ip>    <eu-ipv6>/64   -             nbg1       9m
+<us-server-id>   tri-edge-us    running   <us-ip>   <us-ipv6>/64     -             ash        9m
+<ap-server-id>   tri-edge-ap    running   <ap-ip>     <ap-ipv6>/64    -             sin        9m
+<obs-server-id>   tri-edge-obs   running   <obs-ip>    <obs-ipv6>/64   -             nbg1       9m
++ Cluster: eu (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-eu  | 10.66.0.3:5431 | Quorum Standby | streaming |  1 |         0 |
+| eu-eu  | 10.66.0.1:5431 | Leader         | running   |  1 |           |
+| us-eu  | 10.66.0.2:5431 | Quorum Standby | streaming |  1 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
++ Cluster: us (<cluster-id>) --+-----------+----+-----------+
+| Member | Host      | Role           | State     | TL | Lag in MB |
++--------+-----------+----------------+-----------+----+-----------+
+| ap-us  | 10.66.0.3 | Quorum Standby | streaming |  1 |         0 |
+| eu-us  | 10.66.0.1 | Quorum Standby | streaming |  1 |         0 |
+| us-us  | 10.66.0.2 | Leader         | running   |  1 |           |
++--------+-----------+----------------+-----------+----+-----------+
++ Cluster: ap (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-ap  | 10.66.0.3:5433 | Leader         | running   |  1 |           |
+| eu-ap  | 10.66.0.1:5433 | Quorum Standby | streaming |  1 |         0 |
+| us-ap  | 10.66.0.2:5433 | Quorum Standby | streaming |  1 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
+=== status passed in 14 s
+=== exposed started at 17:55:32
+Only SSH, the edge (8080), Envoy metrics (9902) and WireGuard listen on public addresses
+=== exposed passed in 7 s
+=== measure started at 17:55:39
+eu -> us round trip: 98.379 ms
+eu -> ap round trip: 160.084 ms
+
+| commit waits for               | clients | latency      | commits/s  |
+| ------------------------------ | ------- | ------------ | ---------- |
+| eu only                        | 1       | 0.390 ms     | 2563       |
+| eu only                        | 16      | 1.866 ms     | 8577       |
+| eu + one other continent       | 1       | 100.167 ms   | 10         |
+| eu + one other continent       | 16      | 102.243 ms   | 156        |
+=== measure passed in 96 s
+=== test eu started at 17:57:15
+
+Running 1 test using 1 worker
+
+powering off eu: hcloud server poweroff tri-edge-eu
+Waiting for stop_server (server: <eu-server-id>) ...
+Waiting for stop_server (server: <eu-server-id>) ... done
+Server <eu-server-id> stopped
+eu users could log in again 42 s after eu went down
+a new tenant for a eu user went live in us and ap 49 s after eu went down
+  ✓  1 regions/failover.spec.ts:73:1 › every user lives in a home region and nothing is lost when eu goes down (1.4m)
+
+  1 passed (1.4m)
+eu is powered off. Run deploy/hetzner/regions.sh heal eu to bring it back.
+=== test eu passed in 86 s
+=== heal eu started at 17:58:41
+Waiting for start_server (server: <eu-server-id>) ...
+Waiting for start_server (server: <eu-server-id>) ... done
+eu is up (<eu-ip>)
+patroni (eu): 2026-12-05 15:00:26.58561 Successfully switched over to "eu-eu"
+Cluster eu has two streaming replicas
+Cluster us has two streaming replicas
+Cluster ap has two streaming replicas
+Gateway in eu: http://<eu-ip>:8080
+ID          NAME           STATUS    IPV4             IPV6                      PRIVATE NET   LOCATION   AGE
+<eu-server-id>   tri-edge-eu    running   <eu-ip>    <eu-ipv6>/64   -             nbg1       15m
+<us-server-id>   tri-edge-us    running   <us-ip>   <us-ipv6>/64     -             ash        15m
+<ap-server-id>   tri-edge-ap    running   <ap-ip>     <ap-ipv6>/64    -             sin        15m
+<obs-server-id>   tri-edge-obs   running   <obs-ip>    <obs-ipv6>/64   -             nbg1       15m
++ Cluster: eu (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-eu  | 10.66.0.3:5431 | Quorum Standby | streaming |  3 |         0 |
+| eu-eu  | 10.66.0.1:5431 | Leader         | running   |  3 |           |
+| us-eu  | 10.66.0.2:5431 | Quorum Standby | streaming |  3 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
++ Cluster: us (<cluster-id>) --+-----------+----+-----------+
+| Member | Host      | Role           | State     | TL | Lag in MB |
++--------+-----------+----------------+-----------+----+-----------+
+| ap-us  | 10.66.0.3 | Quorum Standby | streaming |  1 |         0 |
+| eu-us  | 10.66.0.1 | Quorum Standby | streaming |  1 |         0 |
+| us-us  | 10.66.0.2 | Leader         | running   |  1 |           |
++--------+-----------+----------------+-----------+----+-----------+
++ Cluster: ap (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-ap  | 10.66.0.3:5433 | Leader         | running   |  1 |           |
+| eu-ap  | 10.66.0.1:5433 | Quorum Standby | streaming |  1 |         0 |
+| us-ap  | 10.66.0.2:5433 | Quorum Standby | streaming |  1 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
+=== heal eu passed in 151 s
+=== test-db eu started at 18:01:12
+Calculating task graph as configuration cache cannot be reused because Gradle property 'triedge.remote.password' has changed.
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libs:common:processTestFixturesResources NO-SOURCE
+> Task :tests:region-loss:compileJava NO-SOURCE
+> Task :libs:common:processResources UP-TO-DATE
+> Task :tests:region-loss:processTestResources NO-SOURCE
+> Task :tests:region-loss:processResources NO-SOURCE
+> Task :tests:region-loss:classes UP-TO-DATE
+> Task :libs:common:compileJava UP-TO-DATE
+> Task :libs:common:classes UP-TO-DATE
+> Task :libs:common:jar UP-TO-DATE
+> Task :libs:common:compileTestFixturesJava UP-TO-DATE
+> Task :libs:common:testFixturesClasses UP-TO-DATE
+> Task :libs:common:testFixturesJar UP-TO-DATE
+> Task :tests:region-loss:compileTestJava UP-TO-DATE
+> Task :tests:region-loss:testClasses UP-TO-DATE
+> Task :tests:region-loss:test
+
+Waiting for stop_server (server: <eu-server-id>) ...
+Waiting for stop_server (server: <eu-server-id>) ... done
+Server <eu-server-id> stopped
+
+> Task :tests:region-loss:test
+
+RemoteRegionLossIT > losingARealRegionLosesNoAcknowledgedWrite() STANDARD_OUT
+    a new primary took over 26 seconds after eu went down
+    three continents: acknowledged 1306, survived 1312, lost 0
+
+> Task :tests:region-loss:jacocoTestReport
+
+BUILD SUCCESSFUL in 1m 6s
+17 actionable tasks: 2 executed, 15 up-to-date
+Configuration cache entry stored.
+eu is powered off. Run deploy/hetzner/regions.sh heal eu to bring it back.
+=== test-db eu passed in 73 s
+=== heal eu started at 18:02:25
+Waiting for start_server (server: <eu-server-id>) ...
+Waiting for start_server (server: <eu-server-id>) ... done
+eu is up (<eu-ip>)
+patroni (eu): 2026-12-05 15:03:50.68983 Successfully switched over to "eu-eu"
+Cluster eu has two streaming replicas
+Cluster us has two streaming replicas
+Cluster ap has two streaming replicas
+Gateway in eu: http://<eu-ip>:8080
+ID          NAME           STATUS    IPV4             IPV6                      PRIVATE NET   LOCATION   AGE
+<eu-server-id>   tri-edge-eu    running   <eu-ip>    <eu-ipv6>/64   -             nbg1       19m
+<us-server-id>   tri-edge-us    running   <us-ip>   <us-ipv6>/64     -             ash        19m
+<ap-server-id>   tri-edge-ap    running   <ap-ip>     <ap-ipv6>/64    -             sin        19m
+<obs-server-id>   tri-edge-obs   running   <obs-ip>    <obs-ipv6>/64   -             nbg1       19m
++ Cluster: eu (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-eu  | 10.66.0.3:5431 | Quorum Standby | streaming |  5 |         0 |
+| eu-eu  | 10.66.0.1:5431 | Leader         | running   |  5 |           |
+| us-eu  | 10.66.0.2:5431 | Quorum Standby | streaming |  5 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
++ Cluster: us (<cluster-id>) --+-----------+----+-----------+
+| Member | Host      | Role           | State     | TL | Lag in MB |
++--------+-----------+----------------+-----------+----+-----------+
+| ap-us  | 10.66.0.3 | Quorum Standby | streaming |  1 |         0 |
+| eu-us  | 10.66.0.1 | Quorum Standby | streaming |  1 |         0 |
+| us-us  | 10.66.0.2 | Leader         | running   |  1 |           |
++--------+-----------+----------------+-----------+----+-----------+
++ Cluster: ap (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-ap  | 10.66.0.3:5433 | Leader         | running   |  1 |           |
+| eu-ap  | 10.66.0.1:5433 | Quorum Standby | streaming |  1 |         0 |
+| us-ap  | 10.66.0.2:5433 | Quorum Standby | streaming |  1 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
+=== heal eu passed in 141 s
+=== test us started at 18:04:46
+
+Running 1 test using 1 worker
+
+powering off us: hcloud server poweroff tri-edge-us
+Waiting for stop_server (server: <us-server-id>) ...
+Waiting for stop_server (server: <us-server-id>) ... done
+Server <us-server-id> stopped
+us users could log in again 27 s after us went down
+a new tenant for a us user went live in eu and ap 36 s after us went down
+  ✓  1 regions/failover.spec.ts:73:1 › every user lives in a home region and nothing is lost when us goes down (1.3m)
+
+  1 passed (1.3m)
+us is powered off. Run deploy/hetzner/regions.sh heal us to bring it back.
+=== test us passed in 76 s
+=== heal us started at 18:06:02
+Waiting for start_server (server: <us-server-id>) ...
+Waiting for start_server (server: <us-server-id>) ... done
+us is up (<us-ip>)
+patroni (us): 2026-12-05 15:07:12.78222 Successfully switched over to "us-us"
+Cluster eu has two streaming replicas
+Cluster us has two streaming replicas
+Cluster ap has two streaming replicas
+Gateway in us: http://<us-ip>:8080
+ID          NAME           STATUS    IPV4             IPV6                      PRIVATE NET   LOCATION   AGE
+<eu-server-id>   tri-edge-eu    running   <eu-ip>    <eu-ipv6>/64   -             nbg1       22m
+<us-server-id>   tri-edge-us    running   <us-ip>   <us-ipv6>/64     -             ash        22m
+<ap-server-id>   tri-edge-ap    running   <ap-ip>     <ap-ipv6>/64    -             sin        22m
+<obs-server-id>   tri-edge-obs   running   <obs-ip>    <obs-ipv6>/64   -             nbg1       22m
++ Cluster: eu (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-eu  | 10.66.0.3:5431 | Quorum Standby | streaming |  5 |         0 |
+| eu-eu  | 10.66.0.1:5431 | Leader         | running   |  5 |           |
+| us-eu  | 10.66.0.2:5431 | Quorum Standby | streaming |  5 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
++ Cluster: us (<cluster-id>) --+-----------+----+-----------+
+| Member | Host      | Role           | State     | TL | Lag in MB |
++--------+-----------+----------------+-----------+----+-----------+
+| ap-us  | 10.66.0.3 | Quorum Standby | streaming |  3 |         0 |
+| eu-us  | 10.66.0.1 | Quorum Standby | streaming |  3 |         0 |
+| us-us  | 10.66.0.2 | Leader         | running   |  3 |           |
++--------+-----------+----------------+-----------+----+-----------+
++ Cluster: ap (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-ap  | 10.66.0.3:5433 | Leader         | running   |  1 |           |
+| eu-ap  | 10.66.0.1:5433 | Quorum Standby | streaming |  1 |         0 |
+| us-ap  | 10.66.0.2:5433 | Quorum Standby | streaming |  1 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
+=== heal us passed in 127 s
+=== test-db us started at 18:08:09
+Calculating task graph as configuration cache cannot be reused because Gradle property 'triedge.remote.kill' has changed.
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :tests:region-loss:compileJava NO-SOURCE
+> Task :tests:region-loss:processResources NO-SOURCE
+> Task :libs:common:processTestFixturesResources NO-SOURCE
+> Task :tests:region-loss:processTestResources NO-SOURCE
+> Task :libs:common:processResources UP-TO-DATE
+> Task :tests:region-loss:classes UP-TO-DATE
+> Task :libs:common:compileJava UP-TO-DATE
+> Task :libs:common:classes UP-TO-DATE
+> Task :libs:common:jar UP-TO-DATE
+> Task :libs:common:compileTestFixturesJava UP-TO-DATE
+> Task :libs:common:testFixturesClasses UP-TO-DATE
+> Task :libs:common:testFixturesJar UP-TO-DATE
+> Task :tests:region-loss:compileTestJava UP-TO-DATE
+> Task :tests:region-loss:testClasses UP-TO-DATE
+> Task :tests:region-loss:test
+
+Waiting for stop_server (server: <us-server-id>) ...
+Server <us-server-id> stopped
+Waiting for stop_server (server: <us-server-id>) ... done
+
+> Task :tests:region-loss:test
+
+RemoteRegionLossIT > losingARealRegionLosesNoAcknowledgedWrite() STANDARD_OUT
+    a new primary took over 24 seconds after us went down
+    three continents: acknowledged 908, survived 909, lost 0
+
+> Task :tests:region-loss:jacocoTestReport
+
+BUILD SUCCESSFUL in 1m 6s
+17 actionable tasks: 2 executed, 15 up-to-date
+Configuration cache entry stored.
+us is powered off. Run deploy/hetzner/regions.sh heal us to bring it back.
+=== test-db us passed in 73 s
+=== heal us started at 18:09:22
+Waiting for start_server (server: <us-server-id>) ...
+Waiting for start_server (server: <us-server-id>) ... done
+us is up (<us-ip>)
+patroni (us): 2026-12-05 15:10:27.58837 Successfully switched over to "us-us"
+Cluster eu has two streaming replicas
+Cluster us has two streaming replicas
+Cluster ap has two streaming replicas
+Gateway in us: http://<us-ip>:8080
+ID          NAME           STATUS    IPV4             IPV6                      PRIVATE NET   LOCATION   AGE
+<eu-server-id>   tri-edge-eu    running   <eu-ip>    <eu-ipv6>/64   -             nbg1       25m
+<us-server-id>   tri-edge-us    running   <us-ip>   <us-ipv6>/64     -             ash        25m
+<ap-server-id>   tri-edge-ap    running   <ap-ip>     <ap-ipv6>/64    -             sin        25m
+<obs-server-id>   tri-edge-obs   running   <obs-ip>    <obs-ipv6>/64   -             nbg1       25m
++ Cluster: eu (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-eu  | 10.66.0.3:5431 | Quorum Standby | streaming |  5 |         0 |
+| eu-eu  | 10.66.0.1:5431 | Leader         | running   |  5 |           |
+| us-eu  | 10.66.0.2:5431 | Quorum Standby | streaming |  5 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
++ Cluster: us (<cluster-id>) --+-----------+----+-----------+
+| Member | Host      | Role           | State     | TL | Lag in MB |
++--------+-----------+----------------+-----------+----+-----------+
+| ap-us  | 10.66.0.3 | Quorum Standby | streaming |  5 |         0 |
+| eu-us  | 10.66.0.1 | Quorum Standby | streaming |  5 |         0 |
+| us-us  | 10.66.0.2 | Leader         | running   |  5 |           |
++--------+-----------+----------------+-----------+----+-----------+
++ Cluster: ap (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-ap  | 10.66.0.3:5433 | Leader         | running   |  1 |           |
+| eu-ap  | 10.66.0.1:5433 | Quorum Standby | streaming |  1 |         0 |
+| us-ap  | 10.66.0.2:5433 | Quorum Standby | streaming |  1 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
+=== heal us passed in 115 s
+=== test ap started at 18:11:17
+
+Running 1 test using 1 worker
+
+powering off ap: hcloud server poweroff tri-edge-ap
+Waiting for stop_server (server: <ap-server-id>) ...
+Waiting for stop_server (server: <ap-server-id>) ... done
+Server <ap-server-id> stopped
+ap users could log in again 34 s after ap went down
+a new tenant for a ap user went live in eu and us 39 s after ap went down
+  ✓  1 regions/failover.spec.ts:73:1 › every user lives in a home region and nothing is lost when ap goes down (1.3m)
+
+  1 passed (1.3m)
+ap is powered off. Run deploy/hetzner/regions.sh heal ap to bring it back.
+=== test ap passed in 77 s
+=== heal ap started at 18:12:34
+Waiting for start_server (server: <ap-server-id>) ...
+Waiting for start_server (server: <ap-server-id>) ... done
+ap is up (<ap-ip>)
+patroni (ap): 2026-12-05 15:13:41.61738 Successfully switched over to "ap-ap"
+Cluster eu has two streaming replicas
+Cluster us has two streaming replicas
+Cluster ap has two streaming replicas
+Gateway in ap: http://<ap-ip>:8080
+ID          NAME           STATUS    IPV4             IPV6                      PRIVATE NET   LOCATION   AGE
+<eu-server-id>   tri-edge-eu    running   <eu-ip>    <eu-ipv6>/64   -             nbg1       28m
+<us-server-id>   tri-edge-us    running   <us-ip>   <us-ipv6>/64     -             ash        28m
+<ap-server-id>   tri-edge-ap    running   <ap-ip>     <ap-ipv6>/64    -             sin        28m
+<obs-server-id>   tri-edge-obs   running   <obs-ip>    <obs-ipv6>/64   -             nbg1       28m
++ Cluster: eu (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-eu  | 10.66.0.3:5431 | Quorum Standby | streaming |  5 |         0 |
+| eu-eu  | 10.66.0.1:5431 | Leader         | running   |  5 |           |
+| us-eu  | 10.66.0.2:5431 | Quorum Standby | streaming |  5 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
++ Cluster: us (<cluster-id>) --+-----------+----+-----------+
+| Member | Host      | Role           | State     | TL | Lag in MB |
++--------+-----------+----------------+-----------+----+-----------+
+| ap-us  | 10.66.0.3 | Quorum Standby | streaming |  5 |         0 |
+| eu-us  | 10.66.0.1 | Quorum Standby | streaming |  5 |         0 |
+| us-us  | 10.66.0.2 | Leader         | running   |  5 |           |
++--------+-----------+----------------+-----------+----+-----------+
++ Cluster: ap (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-ap  | 10.66.0.3:5433 | Leader         | running   |  3 |           |
+| eu-ap  | 10.66.0.1:5433 | Quorum Standby | streaming |  3 |         0 |
+| us-ap  | 10.66.0.2:5433 | Quorum Standby | streaming |  3 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
+=== heal ap passed in 110 s
+=== test-db ap started at 18:14:24
+Calculating task graph as configuration cache cannot be reused because Gradle property 'triedge.remote.kill' has changed.
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+> Task :libs:common:processTestFixturesResources NO-SOURCE
+> Task :tests:region-loss:compileJava NO-SOURCE
+> Task :tests:region-loss:processResources NO-SOURCE
+> Task :tests:region-loss:processTestResources NO-SOURCE
+> Task :libs:common:processResources UP-TO-DATE
+> Task :tests:region-loss:classes UP-TO-DATE
+> Task :libs:common:compileJava UP-TO-DATE
+> Task :libs:common:classes UP-TO-DATE
+> Task :libs:common:compileTestFixturesJava UP-TO-DATE
+> Task :libs:common:jar UP-TO-DATE
+> Task :libs:common:testFixturesClasses UP-TO-DATE
+> Task :libs:common:testFixturesJar UP-TO-DATE
+> Task :tests:region-loss:compileTestJava UP-TO-DATE
+> Task :tests:region-loss:testClasses UP-TO-DATE
+> Task :tests:region-loss:test
+
+Waiting for stop_server (server: <ap-server-id>) ...
+Server <ap-server-id> stopped
+Waiting for stop_server (server: <ap-server-id>) ... done
+
+> Task :tests:region-loss:test
+
+RemoteRegionLossIT > losingARealRegionLosesNoAcknowledgedWrite() STANDARD_OUT
+    a new primary took over 24 seconds after ap went down
+    three continents: acknowledged 651, survived 651, lost 0
+
+> Task :tests:region-loss:jacocoTestReport
+
+BUILD SUCCESSFUL in 1m 9s
+17 actionable tasks: 2 executed, 15 up-to-date
+Configuration cache entry stored.
+ap is powered off. Run deploy/hetzner/regions.sh heal ap to bring it back.
+=== test-db ap passed in 77 s
+=== heal ap started at 18:15:41
+Waiting for start_server (server: <ap-server-id>) ...
+Waiting for start_server (server: <ap-server-id>) ... done
+ap is up (<ap-ip>)
+patroni (ap): 2026-12-05 15:16:53.10797 Successfully switched over to "ap-ap"
+Cluster eu has two streaming replicas
+Cluster us has two streaming replicas
+Cluster ap has two streaming replicas
+Gateway in ap: http://<ap-ip>:8080
+ID          NAME           STATUS    IPV4             IPV6                      PRIVATE NET   LOCATION   AGE
+<eu-server-id>   tri-edge-eu    running   <eu-ip>    <eu-ipv6>/64   -             nbg1       31m
+<us-server-id>   tri-edge-us    running   <us-ip>   <us-ipv6>/64     -             ash        31m
+<ap-server-id>   tri-edge-ap    running   <ap-ip>     <ap-ipv6>/64    -             sin        31m
+<obs-server-id>   tri-edge-obs   running   <obs-ip>    <obs-ipv6>/64   -             nbg1       31m
++ Cluster: eu (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-eu  | 10.66.0.3:5431 | Quorum Standby | streaming |  5 |         0 |
+| eu-eu  | 10.66.0.1:5431 | Leader         | running   |  5 |           |
+| us-eu  | 10.66.0.2:5431 | Quorum Standby | streaming |  5 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
++ Cluster: us (<cluster-id>) --+-----------+----+-----------+
+| Member | Host      | Role           | State     | TL | Lag in MB |
++--------+-----------+----------------+-----------+----+-----------+
+| ap-us  | 10.66.0.3 | Quorum Standby | streaming |  5 |         0 |
+| eu-us  | 10.66.0.1 | Quorum Standby | streaming |  5 |         0 |
+| us-us  | 10.66.0.2 | Leader         | running   |  5 |           |
++--------+-----------+----------------+-----------+----+-----------+
++ Cluster: ap (<cluster-id>) -------+-----------+----+-----------+
+| Member | Host           | Role           | State     | TL | Lag in MB |
++--------+----------------+----------------+-----------+----+-----------+
+| ap-ap  | 10.66.0.3:5433 | Leader         | running   |  5 |           |
+| eu-ap  | 10.66.0.1:5433 | Quorum Standby | streaming |  5 |         0 |
+| us-ap  | 10.66.0.2:5433 | Quorum Standby | streaming |  5 |         0 |
++--------+----------------+----------------+-----------+----+-----------+
+=== heal ap passed in 116 s
+=== partition eu started at 18:17:37
+Isolating eu from the other regions while it keeps running
+The majority elected us-eu for cluster eu after 39 s
+PASS  the isolated eu acknowledged none of its 43 writes
+PASS  the majority elected a new leader for eu after 39 s
+PASS  eu stopped acting as a primary
+PASS  the majority side acknowledged 20 writes while eu was cut off
+PASS  a user who lives in eu can log in through us while eu is cut off
+Reconnected eu after 130 s
+PASS  eu-eu rejoined as a streaming replica
+PASS  cluster eu has exactly one leader after the partition
+PASS  all 20 writes acknowledged by the majority are still there
+
+partition eu summary
+  PASS  the isolated eu acknowledged none of its 43 writes
+  PASS  the majority elected a new leader for eu after 39 s
+  PASS  eu stopped acting as a primary
+  PASS  the majority side acknowledged 20 writes while eu was cut off
+  PASS  a user who lives in eu can log in through us while eu is cut off
+  PASS  eu-eu rejoined as a streaming replica
+  PASS  cluster eu has exactly one leader after the partition
+  PASS  all 20 writes acknowledged by the majority are still there
+=== partition eu passed in 219 s
+=== failover-load eu started at 18:21:16
+Sending traffic to us for users who live in eu, then powering eu off
+Waiting for stop_server (server: <eu-server-id>) ...
+Waiting for stop_server (server: <eu-server-id>) ... done
+eu is off; traffic keeps running for about 3 more minutes
+15001 requests over 300 s
+  mark +  65.2 s  eu powered off
+route home: 2983 requests, 333 failed (11.16 %)
+  errors from +  69.3 s to + 100.1 s ( 30.8 s, 332 failed) after: eu powered off
+  errors from + 103.7 s to + 103.7 s (  0.0 s, 1 failed) after: eu powered off
+route private: 2367 requests, 0 failed (0.00 %)
+route public: 9651 requests, 0 failed (0.00 %)
+PASS  every route through us works again by the end of the run
+Waiting for start_server (server: <eu-server-id>) ...
+Waiting for start_server (server: <eu-server-id>) ... done
+
+failover under load (eu) summary
+  PASS  every route through us works again by the end of the run
+=== failover-load eu passed in 469 s
+=== quorum ap started at 18:29:05
+Powering off eu us so that ap is left without an etcd majority
+Waiting for stop_server (server: <us-server-id>) ...
+Waiting for stop_server (server: <eu-server-id>) ...
+Waiting for stop_server (server: <eu-server-id>) ... done
+Waiting for stop_server (server: <us-server-id>) ... done
+PASS  ap acknowledged no writes without a majority
+PASS  an existing tenant is still served by ap
+PASS  logging in without a majority answers 503, not an error page
+Bringing eu us back after 79 s
+Waiting for start_server (server: <eu-server-id>) ...
+Waiting for start_server (server: <eu-server-id>) ... done
+Waiting for start_server (server: <us-server-id>) ...
+Waiting for start_server (server: <us-server-id>) ... done
+PASS  ap accepts writes again once the majority is back
+PASS  the tenant is served by eu after recovery
+PASS  the tenant is served by us after recovery
+PASS  the tenant is served by ap after recovery
+
+etcd majority lost (eu us down) summary
+  PASS  ap acknowledged no writes without a majority
+  PASS  an existing tenant is still served by ap
+  PASS  logging in without a majority answers 503, not an error page
+  PASS  ap accepts writes again once the majority is back
+  PASS  the tenant is served by eu after recovery
+  PASS  the tenant is served by us after recovery
+  PASS  the tenant is served by ap after recovery
+=== quorum ap passed in 252 s
+=== control-plane us started at 18:33:17
+Killing control-plane in us
+PASS  Envoy in us marked control-plane down after 10 s and kept the other control plane
+PASS  a new tenant went live in us without control-plane ({"accepted": true, "live": true, "seconds": 2.6})
+PASS  an existing tenant kept working in us without control-plane
+Killing control-plane-2 in us
+PASS  Envoy in us marked control-plane-2 down after 9 s and kept the other control plane
+PASS  a new tenant went live in us without control-plane-2 ({"accepted": true, "live": true, "seconds": 4.1})
+PASS  an existing tenant kept working in us without control-plane-2
+
+control plane failover in us summary
+  PASS  Envoy in us marked control-plane down after 10 s and kept the other control plane
+  PASS  a new tenant went live in us without control-plane ({"accepted": true, "live": true, "seconds": 2.6})
+  PASS  an existing tenant kept working in us without control-plane
+  PASS  Envoy in us marked control-plane-2 down after 9 s and kept the other control plane
+  PASS  a new tenant went live in us without control-plane-2 ({"accepted": true, "live": true, "seconds": 4.1})
+  PASS  an existing tenant kept working in us without control-plane-2
+=== control-plane us passed in 90 s
+=== security started at 18:34:47
+Forged identity headers
+PASS  an anonymous request with forged identity headers is served (200)
+PASS  forged x-user-id does not reach the backend of an anonymous route
+PASS  forged x-user-name does not reach the backend of an anonymous route
+PASS  forged x-user-role does not reach the backend of an anonymous route
+PASS  forged x-user-home-region does not reach the backend of an anonymous route
+PASS  forged x-user-scopes does not reach the backend of an anonymous route
+PASS  forged x-user-auth does not reach the backend of an anonymous route
+PASS  forged x-target-region does not reach the backend of an anonymous route
+PASS  forged x-triedge-hop does not reach the backend of an anonymous route
+PASS  a signed-in request to a private route is served (200)
+PASS  the backend sees the real user id, not the forged one (saw '47b85ced-68be-4b6a-9d22-f17e72c2106b')
+PASS  the backend sees the real role (saw 'USER')
+PASS  the backend sees the real username
+PASS  the visitor's platform token is not handed to the tenant's backend
+PASS  a forged x-triedge-hop does not reach the backend
+PASS  forged identity headers alone do not open a private route (401)
+Tenant backends that point inside
+PASS  the sample backend (echo:8180) answers through the edge (200)
+PASS  identity in eu over WireGuard (10.66.0.1:8130) is refused when the tenant is created
+PASS  etcd (10.66.0.1:2379) is refused when the tenant is created
+PASS  the local control plane's management port (127.0.0.1:9100) is refused when the tenant is created
+PASS  the cloud metadata service (169.254.169.254:80) is refused when the tenant is created
+PASS  identity through a public name that points inside (10.66.0.1.nip.io:8130) is refused when the tenant is created
+PASS  etcd through a public name for 127.0.0.1 (localtest.me:2379) is refused when the tenant is created
+PASS  the sample backend through a public name for 127.0.0.1 (127.0.0.1.nip.io:8180) is refused when the tenant is created
+Revoking a token and banning a user
+PASS  a token made in us works in eu after 312 ms
+PASS  a token made in us works in us after 298 ms
+PASS  a token made in us works in ap after 919 ms
+PASS  the token is revoked in us (204)
+PASS  the revoked token is refused in eu after 693 ms
+PASS  the revoked token is refused in us after 439 ms
+PASS  the revoked token is refused in ap after 584 ms
+PASS  the victim's session works in eu before the ban
+PASS  the victim's session works in us before the ban
+PASS  the victim's session works in ap before the ban
+PASS  an admin in eu bans a user who lives in ap (200: {"id":"e1a58654-1dfc-4851-b227-91cba6425e15","username":"victim-3036888b","bannedAt":"2026-12-05T15:36:04.644868Z"})
+PASS  the banned user's session is refused in eu after 117 ms
+PASS  the banned user's token is refused in eu after 265 ms
+PASS  the banned user's session is refused in us after 287 ms
+PASS  the banned user's token is refused in us after 463 ms
+PASS  the banned user's session is refused in ap after 406 ms
+PASS  the banned user's token is refused in ap after 551 ms
+PASS  the banned user cannot log in again (403)
+=== security passed in 82 s
+=== rolling us started at 18:36:09
+Restarting every service, one at a time, while us serves users who live in eu
+27932 requests over 559 s
+  mark +  29.9 s  eu identity restarted
+  mark +  46.9 s  eu identity-2 restarted
+  mark +  65.9 s  eu edge-sidecar restarted
+  mark +  84.9 s  eu edge-sidecar-2 restarted
+  mark + 101.9 s  eu broker restarted
+  mark + 117.9 s  eu broker-2 restarted
+  mark + 133.9 s  eu control-plane restarted
+  mark + 152.9 s  eu control-plane-2 restarted
+  mark + 177.9 s  us identity restarted
+  mark + 197.9 s  us identity-2 restarted
+  mark + 217.9 s  us edge-sidecar restarted
+  mark + 238.9 s  us edge-sidecar-2 restarted
+  mark + 258.9 s  us broker restarted
+  mark + 279.9 s  us broker-2 restarted
+  mark + 299.9 s  us control-plane restarted
+  mark + 325.9 s  us control-plane-2 restarted
+  mark + 351.9 s  ap identity restarted
+  mark + 370.9 s  ap identity-2 restarted
+  mark + 389.9 s  ap edge-sidecar restarted
+  mark + 408.9 s  ap edge-sidecar-2 restarted
+  mark + 429.9 s  ap broker restarted
+  mark + 448.9 s  ap broker-2 restarted
+  mark + 466.9 s  ap control-plane restarted
+  mark + 491.9 s  ap control-plane-2 restarted
+route home: 5520 requests, 0 failed (0.00 %)
+route private: 4467 requests, 0 failed (0.00 %)
+route public: 17945 requests, 0 failed (0.00 %)
+PASS  traffic recovered after every restart
+
+rolling restart summary
+  PASS  traffic recovered after every restart
+=== rolling us passed in 600 s
+=== lossy started at 18:46:09
+Dropping 2% of the packets between regions, with jitter
+6001 requests over 120 s
+route home: 1215 requests, 0 failed (0.00 %)
+route private: 968 requests, 0 failed (0.00 %)
+route public: 3818 requests, 0 failed (0.00 %)
+PASS  every route stayed under 1 % errors with 2% packet loss
+PASS  every replica kept streaming with 2% packet loss
+
+packet loss (2%) summary
+  PASS  every route stayed under 1 % errors with 2% packet loss
+  PASS  every replica kept streaming with 2% packet loss
+=== lossy passed in 182 s
+=== disk-full eu started at 18:49:11
+Filling the disk of eu after 50 acknowledged writes
+/dev/sda1        75G   75G     0 100% /
+PASS  cluster eu moved its leader to us-eu 92 s after the disk filled up
+PASS  a user who lives in eu can log in through us while the disk is full
+PASS  all 50 acknowledged writes are on the new leader
+Freed the disk of eu after 98 s
+PASS  eu-eu came back on its own once the disk had room
+PASS  every service in eu runs again and etcd has all three members
+
+disk full in eu summary
+  PASS  cluster eu moved its leader to us-eu 92 s after the disk filled up
+  PASS  a user who lives in eu can log in through us while the disk is full
+  PASS  all 50 acknowledged writes are on the new leader
+  PASS  eu-eu came back on its own once the disk had room
+  PASS  every service in eu runs again and etcd has all three members
+=== disk-full eu passed in 223 s
+=== load started at 18:52:54
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+     execution: local
+        script: -
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 400 max VUs, 1m30s max duration (incl. graceful stop):
+              * traffic: 50.00 iterations/s for 1m0s (maxVUs: 50-400, gracefulStop: 30s)
+
+
+Run       [ 100% ] setup()
+traffic   [   0% ]
+
+Run       [ 100% ] setup()
+traffic   [   0% ]
+
+Run       [ 100% ] setup()
+traffic   [   0% ]
+
+Run       [ 100% ] setup()
+traffic   [   0% ]
+
+Run       [ 100% ] setup()
+traffic   [   0% ]
+
+Run       [ 100% ] setup()
+traffic   [   0% ]
+
+running (0m07.0s), 000/050 VUs, 35 complete and 0 interrupted iterations
+traffic   [   1% ] 000/050 VUs  0m00.7s/1m0s  50.00 iters/s
+
+running (0m08.0s), 000/050 VUs, 85 complete and 0 interrupted iterations
+traffic   [   3% ] 000/050 VUs  0m01.7s/1m0s  50.00 iters/s
+
+running (0m09.0s), 000/050 VUs, 135 complete and 0 interrupted iterations
+traffic   [   4% ] 000/050 VUs  0m02.7s/1m0s  50.00 iters/s
+
+running (0m10.0s), 000/050 VUs, 185 complete and 0 interrupted iterations
+traffic   [   6% ] 000/050 VUs  0m03.7s/1m0s  50.00 iters/s
+
+running (0m11.0s), 000/050 VUs, 235 complete and 0 interrupted iterations
+traffic   [   8% ] 000/050 VUs  0m04.7s/1m0s  50.00 iters/s
+
+running (0m12.0s), 000/050 VUs, 285 complete and 0 interrupted iterations
+traffic   [   9% ] 000/050 VUs  0m05.7s/1m0s  50.00 iters/s
+
+running (0m13.0s), 000/050 VUs, 335 complete and 0 interrupted iterations
+traffic   [  11% ] 000/050 VUs  0m06.7s/1m0s  50.00 iters/s
+
+running (0m14.0s), 000/050 VUs, 385 complete and 0 interrupted iterations
+traffic   [  13% ] 000/050 VUs  0m07.7s/1m0s  50.00 iters/s
+
+running (0m15.0s), 000/050 VUs, 435 complete and 0 interrupted iterations
+traffic   [  14% ] 000/050 VUs  0m08.7s/1m0s  50.00 iters/s
+
+running (0m16.0s), 000/050 VUs, 485 complete and 0 interrupted iterations
+traffic   [  16% ] 000/050 VUs  0m09.7s/1m0s  50.00 iters/s
+
+running (0m17.0s), 000/050 VUs, 535 complete and 0 interrupted iterations
+traffic   [  18% ] 000/050 VUs  0m10.7s/1m0s  50.00 iters/s
+
+running (0m18.0s), 000/050 VUs, 585 complete and 0 interrupted iterations
+traffic   [  19% ] 000/050 VUs  0m11.7s/1m0s  50.00 iters/s
+
+running (0m19.0s), 000/050 VUs, 635 complete and 0 interrupted iterations
+traffic   [  21% ] 000/050 VUs  0m12.7s/1m0s  50.00 iters/s
+
+running (0m20.0s), 000/050 VUs, 685 complete and 0 interrupted iterations
+traffic   [  23% ] 000/050 VUs  0m13.7s/1m0s  50.00 iters/s
+
+running (0m21.0s), 000/050 VUs, 735 complete and 0 interrupted iterations
+traffic   [  24% ] 000/050 VUs  0m14.7s/1m0s  50.00 iters/s
+
+running (0m22.0s), 000/050 VUs, 785 complete and 0 interrupted iterations
+traffic   [  26% ] 000/050 VUs  0m15.7s/1m0s  50.00 iters/s
+
+running (0m23.0s), 000/050 VUs, 835 complete and 0 interrupted iterations
+traffic   [  28% ] 000/050 VUs  0m16.7s/1m0s  50.00 iters/s
+
+running (0m24.0s), 000/050 VUs, 885 complete and 0 interrupted iterations
+traffic   [  29% ] 000/050 VUs  0m17.7s/1m0s  50.00 iters/s
+
+running (0m25.0s), 000/050 VUs, 935 complete and 0 interrupted iterations
+traffic   [  31% ] 000/050 VUs  0m18.7s/1m0s  50.00 iters/s
+
+running (0m26.0s), 000/050 VUs, 985 complete and 0 interrupted iterations
+traffic   [  33% ] 000/050 VUs  0m19.7s/1m0s  50.00 iters/s
+
+running (0m27.0s), 000/050 VUs, 1035 complete and 0 interrupted iterations
+traffic   [  34% ] 000/050 VUs  0m20.7s/1m0s  50.00 iters/s
+
+running (0m28.0s), 000/050 VUs, 1085 complete and 0 interrupted iterations
+traffic   [  36% ] 000/050 VUs  0m21.7s/1m0s  50.00 iters/s
+
+running (0m29.0s), 000/050 VUs, 1135 complete and 0 interrupted iterations
+traffic   [  38% ] 000/050 VUs  0m22.7s/1m0s  50.00 iters/s
+
+running (0m30.0s), 000/050 VUs, 1185 complete and 0 interrupted iterations
+traffic   [  39% ] 000/050 VUs  0m23.7s/1m0s  50.00 iters/s
+
+running (0m31.0s), 000/050 VUs, 1235 complete and 0 interrupted iterations
+traffic   [  41% ] 000/050 VUs  0m24.7s/1m0s  50.00 iters/s
+
+running (0m32.0s), 000/050 VUs, 1285 complete and 0 interrupted iterations
+traffic   [  43% ] 000/050 VUs  0m25.7s/1m0s  50.00 iters/s
+
+running (0m33.0s), 000/050 VUs, 1335 complete and 0 interrupted iterations
+traffic   [  44% ] 000/050 VUs  0m26.7s/1m0s  50.00 iters/s
+
+running (0m34.0s), 000/050 VUs, 1385 complete and 0 interrupted iterations
+traffic   [  46% ] 000/050 VUs  0m27.7s/1m0s  50.00 iters/s
+
+running (0m35.0s), 000/050 VUs, 1435 complete and 0 interrupted iterations
+traffic   [  48% ] 000/050 VUs  0m28.7s/1m0s  50.00 iters/s
+
+running (0m36.0s), 000/050 VUs, 1485 complete and 0 interrupted iterations
+traffic   [  49% ] 000/050 VUs  0m29.7s/1m0s  50.00 iters/s
+
+running (0m37.0s), 000/050 VUs, 1535 complete and 0 interrupted iterations
+traffic   [  51% ] 000/050 VUs  0m30.7s/1m0s  50.00 iters/s
+
+running (0m38.0s), 000/050 VUs, 1585 complete and 0 interrupted iterations
+traffic   [  53% ] 000/050 VUs  0m31.7s/1m0s  50.00 iters/s
+
+running (0m39.0s), 000/050 VUs, 1635 complete and 0 interrupted iterations
+traffic   [  54% ] 000/050 VUs  0m32.7s/1m0s  50.00 iters/s
+
+running (0m40.0s), 000/050 VUs, 1685 complete and 0 interrupted iterations
+traffic   [  56% ] 000/050 VUs  0m33.7s/1m0s  50.00 iters/s
+
+running (0m41.0s), 000/050 VUs, 1735 complete and 0 interrupted iterations
+traffic   [  58% ] 000/050 VUs  0m34.7s/1m0s  50.00 iters/s
+
+running (0m42.0s), 000/050 VUs, 1785 complete and 0 interrupted iterations
+traffic   [  59% ] 000/050 VUs  0m35.7s/1m0s  50.00 iters/s
+
+running (0m43.0s), 000/050 VUs, 1835 complete and 0 interrupted iterations
+traffic   [  61% ] 000/050 VUs  0m36.7s/1m0s  50.00 iters/s
+
+running (0m44.0s), 000/050 VUs, 1885 complete and 0 interrupted iterations
+traffic   [  63% ] 000/050 VUs  0m37.7s/1m0s  50.00 iters/s
+
+running (0m45.0s), 000/050 VUs, 1935 complete and 0 interrupted iterations
+traffic   [  64% ] 000/050 VUs  0m38.7s/1m0s  50.00 iters/s
+
+running (0m46.0s), 000/050 VUs, 1985 complete and 0 interrupted iterations
+traffic   [  66% ] 000/050 VUs  0m39.7s/1m0s  50.00 iters/s
+
+running (0m47.0s), 000/050 VUs, 2035 complete and 0 interrupted iterations
+traffic   [  68% ] 000/050 VUs  0m40.7s/1m0s  50.00 iters/s
+
+running (0m48.0s), 000/050 VUs, 2085 complete and 0 interrupted iterations
+traffic   [  69% ] 000/050 VUs  0m41.7s/1m0s  50.00 iters/s
+
+running (0m49.0s), 000/050 VUs, 2135 complete and 0 interrupted iterations
+traffic   [  71% ] 000/050 VUs  0m42.7s/1m0s  50.00 iters/s
+
+running (0m50.0s), 000/050 VUs, 2185 complete and 0 interrupted iterations
+traffic   [  73% ] 000/050 VUs  0m43.7s/1m0s  50.00 iters/s
+
+running (0m51.0s), 000/050 VUs, 2235 complete and 0 interrupted iterations
+traffic   [  74% ] 000/050 VUs  0m44.7s/1m0s  50.00 iters/s
+
+running (0m52.0s), 000/050 VUs, 2285 complete and 0 interrupted iterations
+traffic   [  76% ] 000/050 VUs  0m45.7s/1m0s  50.00 iters/s
+
+running (0m53.0s), 000/050 VUs, 2335 complete and 0 interrupted iterations
+traffic   [  78% ] 000/050 VUs  0m46.7s/1m0s  50.00 iters/s
+
+running (0m54.0s), 000/050 VUs, 2385 complete and 0 interrupted iterations
+traffic   [  79% ] 000/050 VUs  0m47.7s/1m0s  50.00 iters/s
+
+running (0m55.0s), 000/050 VUs, 2435 complete and 0 interrupted iterations
+traffic   [  81% ] 000/050 VUs  0m48.7s/1m0s  50.00 iters/s
+
+running (0m56.0s), 000/050 VUs, 2485 complete and 0 interrupted iterations
+traffic   [  83% ] 000/050 VUs  0m49.7s/1m0s  50.00 iters/s
+
+running (0m57.0s), 000/050 VUs, 2535 complete and 0 interrupted iterations
+traffic   [  84% ] 000/050 VUs  0m50.7s/1m0s  50.00 iters/s
+
+running (0m58.0s), 000/050 VUs, 2585 complete and 0 interrupted iterations
+traffic   [  86% ] 000/050 VUs  0m51.7s/1m0s  50.00 iters/s
+
+running (0m59.0s), 000/050 VUs, 2635 complete and 0 interrupted iterations
+traffic   [  88% ] 000/050 VUs  0m52.7s/1m0s  50.00 iters/s
+
+running (1m00.0s), 000/050 VUs, 2685 complete and 0 interrupted iterations
+traffic   [  89% ] 000/050 VUs  0m53.7s/1m0s  50.00 iters/s
+
+running (1m01.0s), 000/050 VUs, 2735 complete and 0 interrupted iterations
+traffic   [  91% ] 000/050 VUs  0m54.7s/1m0s  50.00 iters/s
+
+running (1m02.0s), 000/050 VUs, 2785 complete and 0 interrupted iterations
+traffic   [  93% ] 000/050 VUs  0m55.7s/1m0s  50.00 iters/s
+
+running (1m03.0s), 000/050 VUs, 2835 complete and 0 interrupted iterations
+traffic   [  94% ] 000/050 VUs  0m56.7s/1m0s  50.00 iters/s
+
+running (1m04.0s), 000/050 VUs, 2885 complete and 0 interrupted iterations
+traffic   [  96% ] 000/050 VUs  0m57.7s/1m0s  50.00 iters/s
+
+running (1m05.0s), 000/050 VUs, 2935 complete and 0 interrupted iterations
+traffic   [  98% ] 000/050 VUs  0m58.7s/1m0s  50.00 iters/s
+
+running (1m06.0s), 000/050 VUs, 2985 complete and 0 interrupted iterations
+traffic   [  99% ] 000/050 VUs  0m59.7s/1m0s  50.00 iters/s
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{route:private}
+    ✓ 'p(95)<200' p(95)=2.99ms
+
+    http_req_duration{route:public}
+    ✓ 'p(95)<200' p(95)=2.86ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 3001    45.154723/s
+    checks_succeeded...: 100.00% 3001 out of 3001
+    checks_failed......: 0.00%   0 out of 3001
+
+    ✓ public 200
+    ✓ private 200
+
+    HTTP
+    http_req_duration..............: avg=3.47ms p(50)=1.27ms p(95)=2.98ms p(99)=5.1ms  max=2.26s 
+      { expected_response:true }...: avg=3.47ms p(50)=1.27ms p(95)=2.98ms p(99)=5.1ms  max=2.26s 
+      { route:private }............: avg=1.6ms  p(50)=1.36ms p(95)=2.99ms p(99)=5.07ms max=6.26ms
+      { route:public }.............: avg=1.48ms p(50)=1.25ms p(95)=2.86ms p(99)=4.69ms max=8.77ms
+    http_req_failed................: 0.00%  0 out of 3009
+    http_reqs......................: 3009   45.275096/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.65ms p(50)=1.42ms p(95)=3.18ms p(99)=5.07ms max=8.93ms
+    iterations.....................: 3001   45.154723/s
+    vus............................: 0      min=0         max=0 
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 1.7 MB 26 kB/s
+    data_sent......................: 304 kB 4.6 kB/s
+
+
+
+
+running (1m06.5s), 000/050 VUs, 3001 complete and 0 interrupted iterations
+traffic ✓ [ 100% ] 000/050 VUs  1m0s  50.00 iters/s
+=== load passed in 68 s
+=== soak started at 18:54:02
+Memory before the soak:
+  eu tri-edge-control-plane-2-1 277.3MiB / 512MiB
+  eu tri-edge-control-plane-1 295.4MiB / 512MiB
+  eu tri-edge-broker-2-1 231.9MiB / 512MiB
+  eu tri-edge-broker-1 245.4MiB / 512MiB
+  eu tri-edge-edge-sidecar-2-1 294.4MiB / 512MiB
+  eu tri-edge-edge-sidecar-1 287.9MiB / 512MiB
+  eu tri-edge-identity-2-1 336.9MiB / 512MiB
+  eu tri-edge-identity-1 399.1MiB / 512MiB
+  eu tri-edge-envoy-1 80.89MiB / 7.566GiB
+  us tri-edge-control-plane-2-1 274.4MiB / 512MiB
+  us tri-edge-control-plane-1 294.4MiB / 512MiB
+  us tri-edge-broker-2-1 232.4MiB / 512MiB
+  us tri-edge-broker-1 230.3MiB / 512MiB
+  us tri-edge-edge-sidecar-2-1 295.5MiB / 512MiB
+  us tri-edge-edge-sidecar-1 303.5MiB / 512MiB
+  us tri-edge-identity-2-1 382.8MiB / 512MiB
+  us tri-edge-identity-1 347.3MiB / 512MiB
+  us tri-edge-envoy-1 83.21MiB / 7.566GiB
+  ap tri-edge-control-plane-2-1 267.1MiB / 512MiB
+  ap tri-edge-control-plane-1 278.3MiB / 512MiB
+  ap tri-edge-broker-2-1 225.8MiB / 512MiB
+  ap tri-edge-broker-1 232.9MiB / 512MiB
+  ap tri-edge-edge-sidecar-2-1 281.7MiB / 512MiB
+  ap tri-edge-edge-sidecar-1 280.6MiB / 512MiB
+  ap tri-edge-identity-2-1 315.8MiB / 512MiB
+  ap tri-edge-identity-1 307.5MiB / 512MiB
+  ap tri-edge-envoy-1 81.91MiB / 7.566GiB
+Memory after the soak:
+  eu tri-edge-control-plane-2-1 291.5MiB / 512MiB
+  eu tri-edge-control-plane-1 309.6MiB / 512MiB
+  eu tri-edge-broker-2-1 249.9MiB / 512MiB
+  eu tri-edge-broker-1 258.5MiB / 512MiB
+  eu tri-edge-edge-sidecar-2-1 311.8MiB / 512MiB
+  eu tri-edge-edge-sidecar-1 306.6MiB / 512MiB
+  eu tri-edge-identity-2-1 337.6MiB / 512MiB
+  eu tri-edge-identity-1 402MiB / 512MiB
+  eu tri-edge-envoy-1 82.02MiB / 7.566GiB
+  us tri-edge-control-plane-2-1 289.7MiB / 512MiB
+  us tri-edge-control-plane-1 314.7MiB / 512MiB
+  us tri-edge-broker-2-1 240.2MiB / 512MiB
+  us tri-edge-broker-1 242.2MiB / 512MiB
+  us tri-edge-edge-sidecar-2-1 303.8MiB / 512MiB
+  us tri-edge-edge-sidecar-1 314.1MiB / 512MiB
+  us tri-edge-identity-2-1 393.1MiB / 512MiB
+  us tri-edge-identity-1 382.9MiB / 512MiB
+  us tri-edge-envoy-1 83.46MiB / 7.566GiB
+  ap tri-edge-control-plane-2-1 286.6MiB / 512MiB
+  ap tri-edge-control-plane-1 309.8MiB / 512MiB
+  ap tri-edge-broker-2-1 250.6MiB / 512MiB
+  ap tri-edge-broker-1 254.4MiB / 512MiB
+  ap tri-edge-edge-sidecar-2-1 299.7MiB / 512MiB
+  ap tri-edge-edge-sidecar-1 300.3MiB / 512MiB
+  ap tri-edge-identity-2-1 346.5MiB / 512MiB
+  ap tri-edge-identity-1 329.9MiB / 512MiB
+  ap tri-edge-envoy-1 83.14MiB / 7.566GiB
+  eu: 90010 requests, 0.000 % failed, p95 3.6 ms, p99 5.8 ms, max 1840 ms
+PASS  eu held up for 30m
+  us: 90010 requests, 0.000 % failed, p95 2.3 ms, p99 4.1 ms, max 1858 ms
+PASS  us held up for 30m
+  ap: 90010 requests, 0.000 % failed, p95 5.2 ms, p99 7.8 ms, max 1343 ms
+PASS  ap held up for 30m
+
+soak for 30m summary
+  PASS  eu held up for 30m
+  PASS  us held up for 30m
+  PASS  ap held up for 30m
+=== soak passed in 1862 s
+
+Summary
+  status: passed in 14 s
+  exposed: passed in 7 s
+  measure: passed in 96 s
+  test eu: passed in 86 s
+  heal eu: passed in 151 s
+  test-db eu: passed in 73 s
+  heal eu: passed in 141 s
+  test us: passed in 76 s
+  heal us: passed in 127 s
+  test-db us: passed in 73 s
+  heal us: passed in 115 s
+  test ap: passed in 77 s
+  heal ap: passed in 110 s
+  test-db ap: passed in 77 s
+  heal ap: passed in 116 s
+  partition eu: passed in 219 s
+  failover-load eu: passed in 469 s
+  quorum ap: passed in 252 s
+  control-plane us: passed in 90 s
+  security: passed in 82 s
+  rolling us: passed in 600 s
+  lossy: passed in 182 s
+  disk-full eu: passed in 223 s
+  load: passed in 68 s
+  soak: passed in 1862 s
+Full log: deploy/hetzner/.state/results-<date>-175518.log
+=== ALL EXIT 0

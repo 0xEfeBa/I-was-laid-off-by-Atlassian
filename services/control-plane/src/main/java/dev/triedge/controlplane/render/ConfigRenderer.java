@@ -82,6 +82,7 @@ public class ConfigRenderer {
     public static final String AUTH_METADATA = "triedge.auth";
     public static final String TARGET_REGION_HEADER = "x-target-region";
     public static final String HOP_HEADER = "x-triedge-hop";
+    static final long UPSTREAM_IDLE_SECONDS = 4;
     static final String READINESS_PATH = "/actuator/health/readiness";
     static final int MANAGEMENT_PORT_OFFSET = 1000;
     static final int MAX_REQUEST_HEADERS_KB = 16;
@@ -189,8 +190,11 @@ public class ConfigRenderer {
                         : replicatedCluster(clusterName(tenant.name(), backend.name()), backend.address(), extra);
                 clusters.add(tenant.system() ? cluster : userCluster(cluster));
                 for (String remote : remoteRegionsOf(tenant)) {
-                    clusters.add(backendCluster(clusterName(tenant.name(), backend.name()) + "." + remote,
-                            remoteHost(remote, backend.host()), backend.port()));
+                    String name = clusterName(tenant.name(), backend.name()) + "." + remote;
+                    clusters.add(extra.isEmpty()
+                            ? backendCluster(name, remoteHost(remote, backend.host()), backend.port())
+                            : replicatedCluster(name, remoteAddress(remote, backend.address()),
+                                    extra.stream().map(address -> remoteAddress(remote, address)).toList()));
                 }
             }
         }
@@ -278,6 +282,11 @@ public class ConfigRenderer {
         return template.contains("{host}") ? template.replace("{host}", backendHost) : template;
     }
 
+    private String remoteAddress(String remote, String address) {
+        int colon = address.lastIndexOf(':');
+        return remoteHost(remote, address.substring(0, colon)) + address.substring(colon);
+    }
+
     private Route route(ActiveTenant tenant, TenantSpec.Route route, @Nullable String targetRegion, String cluster,
             boolean forwarded) {
         RouteMatch.Builder match = RouteMatch.newBuilder();
@@ -321,6 +330,7 @@ public class ConfigRenderer {
         } else {
             built.addResponseHeadersToAdd(servedBy(HeaderValueOption.HeaderAppendAction.OVERWRITE_IF_EXISTS_OR_ADD));
             built.addRequestHeadersToRemove(HOP_HEADER);
+            built.addRequestHeadersToRemove(TARGET_REGION_HEADER);
         }
         if (route.rateLimit() != null) {
             built.putTypedPerFilterConfig(LOCAL_RATE_LIMIT, Any.pack(perClientLimit(route.rateLimit())));
@@ -616,6 +626,15 @@ public class ConfigRenderer {
                 .setType(Cluster.DiscoveryType.STRICT_DNS)
                 .setDnsLookupFamily(Cluster.DnsLookupFamily.V4_PREFERRED)
                 .setConnectTimeout(seconds(2))
+                .putTypedExtensionProtocolOptions("envoy.extensions.upstreams.http.v3.HttpProtocolOptions",
+                        Any.pack(HttpProtocolOptions.newBuilder()
+                                .setCommonHttpProtocolOptions(io.envoyproxy.envoy.config.core.v3.HttpProtocolOptions
+                                        .newBuilder()
+                                        .setIdleTimeout(seconds(UPSTREAM_IDLE_SECONDS)))
+                                .setExplicitHttpConfig(HttpProtocolOptions.ExplicitHttpConfig.newBuilder()
+                                        .setHttpProtocolOptions(io.envoyproxy.envoy.config.core.v3.Http1ProtocolOptions
+                                                .getDefaultInstance()))
+                                .build()))
                 .setLoadAssignment(ClusterLoadAssignment.newBuilder()
                         .setClusterName(name)
                         .addEndpoints(LocalityLbEndpoints.newBuilder().addAllLbEndpoints(endpoints)))

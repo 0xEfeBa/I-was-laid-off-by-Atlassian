@@ -469,6 +469,161 @@ sys.exit(0 if failed < 0.01 and duration["p(95)"] < 200 else 1)' "$region"; then
   verdict "soak for $duration"
 }
 
+replicas_streaming() {
+  local observer=$1 cluster
+  for cluster in $REGIONS; do
+    if ! dc "$observer" "exec -T db-$cluster /opt/patroni/bin/patronictl -c /etc/patroni.yml list -f json" 2>/dev/null \
+      | python3 -c 'import json, sys; members = json.load(sys.stdin); sys.exit(0 if all(m["Role"] == "Leader" or m["State"] == "streaming" for m in members) and len(members) == 3 else 1)'; then
+      return 1
+    fi
+  done
+}
+
+can_log_in() {
+  python3 - "$1" "$2" "$3" <<'PY'
+import json, sys, time, urllib.request
+base, username, seconds = sys.argv[1], sys.argv[2], float(sys.argv[3])
+body = json.dumps({"username": username, "password": "correct horse battery staple"}).encode()
+deadline = time.monotonic() + seconds
+while time.monotonic() < deadline:
+    request = urllib.request.Request(base + "/v1/login", data=body, method="POST",
+                                     headers={"Host": "localhost", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            if response.status == 200:
+                sys.exit(0)
+    except Exception:
+        pass
+    time.sleep(2)
+sys.exit(1)
+PY
+}
+
+lossy() {
+  provider_check
+  local loss=${LOSS:-2%} region pid
+  healthy_start
+  echo "Dropping $loss of the packets between regions, with jitter"
+  for region in $REGIONS; do
+    remote "$region" "tc qdisc replace dev wg0 root netem loss $loss delay 10ms 10ms distribution normal"
+  done
+  trap 'for r in $REGIONS; do remote "$r" "tc qdisc del dev wg0 root 2>/dev/null || true"; done' EXIT
+  k6_start us lossy -e GATEWAY_URL=http://127.0.0.1:8080 -e HOME_URL="http://$(wg_ip eu):8080" \
+    -e RATE="${RATE:-50}" -e DURATION=2m
+  pid=$K6_PID
+  wait "$pid" || true
+  local report
+  report=$(k6_timeline us lossy --settle 30 || true)
+  echo "$report"
+  if python3 -c '
+import re, sys
+rates = [float(r) for r in re.findall(r"failed \(([0-9.]+) %\)", sys.stdin.read())]
+sys.exit(0 if rates and max(rates) < 1.0 else 1)' <<< "$report"; then
+    pass "every route stayed under 1 % errors with $loss packet loss"
+  else
+    fail "some route went over 1 % errors with $loss packet loss"
+  fi
+  if replicas_streaming us; then
+    pass "every replica kept streaming with $loss packet loss"
+  else
+    fail "some replica stopped streaming with $loss packet loss"
+  fi
+  for region in $REGIONS; do
+    remote "$region" "tc qdisc del dev wg0 root 2>/dev/null || true"
+  done
+  trap - EXIT
+  if [[ -f "$STATE/latency" && "$PROVIDER" != hcloud ]]; then
+    "$ROOT/deploy/local/latency.sh" on >/dev/null
+  fi
+  verdict "packet loss ($loss)"
+}
+
+stopped_services() {
+  remote "$1" "for id in \$(docker ps -aq --filter label=com.docker.compose.project --filter status=exited); do
+    docker inspect -f '{{.HostConfig.RestartPolicy.Name}} {{.Name}}' \$id; done" \
+    | awk '$1 == "unless-stopped" || $1 == "always" { sub("^/", "", $2); print $2 }' | xargs
+}
+
+disk_full() {
+  provider_check
+  local full observer user username started leader moved="" kept
+  full=$(region_arg "${1:-}")
+  observer=$(others "$full" | head -1)
+  healthy_start
+  sql "$full" "CREATE TABLE IF NOT EXISTS disk_writes (id bigint PRIMARY KEY); TRUNCATE disk_writes;" >/dev/null
+  local acked=0
+  for id in $(seq 1 50); do
+    if acknowledged "$full" "$full" disk_writes "$id"; then
+      acked=$((acked + 1))
+    fi
+  done
+  user=$("${HTTP[@]}" user "$(gateway "$full")" "full")
+  username=$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["username"])' "$user")
+  echo "Filling the disk of $full after $acked acknowledged writes"
+  remote "$full" 'fallocate -l "$(df --output=avail -B1 / | tail -1)" /var/tmp/triedge-fill 2>/dev/null || true; dd if=/dev/zero of=/var/tmp/triedge-fill2 bs=1M 2>/dev/null || true; df -h / | tail -1'
+  trap 'remote "'"$full"'" "rm -f /var/tmp/triedge-fill /var/tmp/triedge-fill2" 2>/dev/null || true' EXIT
+  started=$(date +%s)
+  while (( $(date +%s) - started < 420 )); do
+    leader=$(leader_of "$observer" "$full")
+    if [[ -n "$leader" && "$leader" != "$full-$full" ]]; then
+      moved=$(( $(date +%s) - started ))
+      break
+    fi
+    sleep 5
+  done
+  if [[ -n "$moved" ]]; then
+    pass "cluster $full moved its leader to $leader $moved s after the disk filled up"
+  else
+    fail "cluster $full kept its leader on the full disk for 7 minutes"
+  fi
+  if can_log_in "$(gateway "$observer")" "$username" 120; then
+    pass "a user who lives in $full can log in through $observer while the disk is full"
+  else
+    fail "a user who lives in $full cannot log in through $observer while the disk is full"
+  fi
+  if [[ -n "$moved" ]]; then
+    kept=$(member_psql "${leader%%-*}" "$full" "SELECT count(*) FROM disk_writes" | head -1 | tr -d '[:space:]')
+    if [[ "$kept" == "$acked" ]]; then
+      pass "all $acked acknowledged writes are on the new leader"
+    else
+      fail "the new leader has $kept of $acked acknowledged writes"
+    fi
+  fi
+  remote "$full" "rm -f /var/tmp/triedge-fill /var/tmp/triedge-fill2"
+  trap - EXIT
+  echo "Freed the disk of $full after $(( $(date +%s) - started )) s"
+  local back=""
+  for _ in $(seq 1 60); do
+    if [[ "$(member_state "$observer" "$full" "$full-$full")" =~ ^(Leader/running|.*/streaming)$ ]]; then
+      back=yes
+      break
+    fi
+    sleep 5
+  done
+  if [[ -n "$back" ]]; then
+    pass "$full-$full came back on its own once the disk had room"
+  else
+    fail "$full-$full did not come back on its own: $(member_state "$observer" "$full" "$full-$full")"
+  fi
+  local stopped="unknown" etcd=""
+  for _ in $(seq 1 36); do
+    stopped=$(stopped_services "$full")
+    if [[ -z "$stopped" ]] && dc "$full" "exec -T etcd etcdctl endpoint health --cluster" >/dev/null 2>&1; then
+      etcd=healthy
+      break
+    fi
+    sleep 5
+  done
+  if [[ -z "$stopped" && -n "$etcd" ]]; then
+    pass "every service in $full runs again and etcd has all three members"
+  else
+    fail "$full did not recover fully; stopped: ${stopped:-none}, etcd: ${etcd:-unhealthy}"
+  fi
+  restore_home_leaders >/dev/null
+  wait_for_gateway "$full" >/dev/null
+  verdict "disk full in $full"
+}
+
 refresh() {
   provider_check
   local region service
@@ -495,5 +650,7 @@ case "${1:-}" in
   security) security ;;
   rolling) shift; rolling "$@" ;;
   soak) soak ;;
-  *) echo "Usage: deploy/hetzner/scenarios.sh {refresh|partition [region]|failover-load [region]|quorum [survivor]|control-plane [region]|security|rolling [region]|soak|sql <cluster> <statement>}" >&2; exit 1 ;;
+  lossy) lossy ;;
+  disk-full) shift; disk_full "$@" ;;
+  *) echo "Usage: deploy/hetzner/scenarios.sh {refresh|partition [region]|failover-load [region]|quorum [survivor]|control-plane [region]|security|rolling [region]|soak|lossy|disk-full [region]|sql <cluster> <statement>}" >&2; exit 1 ;;
 esac

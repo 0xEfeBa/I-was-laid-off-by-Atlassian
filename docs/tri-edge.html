@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tri-edge — proje nasıl çalışıyor</title>
+<style>
+  :root {
+    --bg:#fafaf9; --fg:#1c1917; --muted:#57534e; --line:#d6d3d1; --card:#ffffff; --code:#f5f5f4;
+    --ok:#15803d; --okbg:#dcfce7; --bad:#b91c1c; --badbg:#fee2e2;
+    --edge:#2563eb; --edgebg:#dbeafe;
+    --svc:#7c3aed; --svcbg:#ede9fe;
+    --data:#b45309; --databg:#fef3c7;
+    --ext:#475569; --extbg:#f1f5f9;
+    --remote:#0f766e; --remotebg:#ccfbf1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0c0a09; --fg:#f5f5f4; --muted:#a8a29e; --line:#44403c; --card:#1c1917; --code:#171412;
+      --ok:#4ade80; --okbg:#14532d66; --bad:#f87171; --badbg:#7f1d1d66;
+      --edge:#93c5fd; --edgebg:#1e3a8a66;
+      --svc:#c4b5fd; --svcbg:#4c1d9566;
+      --data:#fcd34d; --databg:#78350f66;
+      --ext:#cbd5e1; --extbg:#33415566;
+      --remote:#5eead4; --remotebg:#134e4a66;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:40px 24px 80px; }
+  h1 { font-size:30px; margin:0 0 4px; }
+  h2 { font-size:21px; margin:52px 0 12px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:16px; margin:22px 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .toc { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 18px; columns:2; font-size:14px; }
+  .toc a { color:inherit; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card b { display:block; margin-bottom:4px; }
+  .fig { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin:14px 0 6px; }
+  .fig svg { width:100%; height:auto; display:block; }
+  .cap { color:var(--muted); font-size:13px; margin:0 0 14px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); font-size:14px; margin:8px 0 14px; }
+  th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--code); }
+  td.ok { color:var(--ok); font-weight:700; white-space:nowrap; }
+  code { font:13px ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--code); padding:1px 5px; border-radius:4px; }
+  ol.steps { padding-left:22px; }
+  ol.steps li { margin:4px 0; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin:6px 0 0; }
+  .legend span::before { content:""; display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; border:1.5px solid; }
+  .lg-edge::before { background:var(--edgebg); border-color:var(--edge) !important; }
+  .lg-svc::before { background:var(--svcbg); border-color:var(--svc) !important; }
+  .lg-data::before { background:var(--databg); border-color:var(--data) !important; }
+  .lg-ext::before { background:var(--extbg); border-color:var(--ext) !important; }
+  .lg-remote::before { background:var(--remotebg); border-color:var(--remote) !important; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:14px 0; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .kpi b { display:block; font-size:22px; color:var(--ok); }
+  .kpi span { color:var(--muted); font-size:13px; }
+  pre.tree { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:12px 14px; font:13px/1.55 ui-monospace, Menlo, monospace; overflow-x:auto; }
+  footer { margin-top:48px; color:var(--muted); font-size:13px; }
+
+  /* SVG */
+  svg text { font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill:var(--fg); }
+  svg .t { font-size:14px; font-weight:600; }
+  svg .s { font-size:11.5px; fill:var(--muted); }
+  svg .lab { font-size:11.5px; fill:var(--fg); }
+  svg .num { font-size:11px; font-weight:700; fill:#fff; }
+  svg .edge { fill:var(--edgebg); stroke:var(--edge); stroke-width:1.6; }
+  svg .svc { fill:var(--svcbg); stroke:var(--svc); stroke-width:1.6; }
+  svg .data { fill:var(--databg); stroke:var(--data); stroke-width:1.6; }
+  svg .ext { fill:var(--extbg); stroke:var(--ext); stroke-width:1.6; }
+  svg .remote { fill:var(--remotebg); stroke:var(--remote); stroke-width:1.6; }
+  svg .region { fill:none; stroke:var(--line); stroke-width:1.5; stroke-dasharray:6 4; }
+  svg .arrow { fill:none; stroke:var(--fg); stroke-width:1.6; marker-end:url(#a); }
+  svg .arrow2 { fill:none; stroke:var(--fg); stroke-width:1.6; marker-end:url(#a); marker-start:url(#b); }
+  svg .dash { fill:none; stroke:var(--remote); stroke-width:1.8; stroke-dasharray:6 4; marker-end:url(#ar); }
+  svg .dash2 { fill:none; stroke:var(--remote); stroke-width:1.8; stroke-dasharray:6 4; marker-end:url(#ar); marker-start:url(#br); }
+  svg .badge { fill:var(--edge); }
+  svg marker path { fill:var(--fg); }
+  svg marker.r path { fill:var(--remote); }
+  .test { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--ok); border-radius:10px; padding:16px 18px; margin:18px 0; }
+  .test h3 { margin:0 0 6px; display:flex; justify-content:space-between; gap:12px; align-items:baseline; font-size:17px; }
+  .test .fig { background:var(--bg); }
+  .pass { background:var(--okbg); color:var(--ok); font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px; white-space:nowrap; }
+  .q { margin:4px 0 6px; }
+  .why { background:var(--code); border-radius:8px; padding:8px 12px; margin:10px 0 0; font-size:14px; }
+  .subt { font-weight:700; margin:16px 0 0; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:760px) { .two { grid-template-columns:1fr; } }
+  .two ol, .two ul { margin:6px 0; padding-left:20px; }
+  .two table { margin-top:6px; }
+  .lg-down::before { background:var(--badbg); border-color:var(--bad) !important; }
+  .lg-ok::before { background:var(--okbg); border-color:var(--ok) !important; }
+  svg .down { fill:var(--badbg); stroke:var(--bad); stroke-width:1.6; }
+  svg .okbox { fill:var(--okbg); stroke:var(--ok); stroke-width:1.6; }
+  svg .cut { fill:none; stroke:var(--bad); stroke-width:1.8; stroke-dasharray:4 4; }
+  svg .bad2 { fill:none; stroke:var(--bad); stroke-width:2; stroke-dasharray:2 5; }
+  svg .xmark { font-size:18px; font-weight:700; fill:var(--bad); }
+  .svcard { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--svc); border-radius:10px; padding:14px 18px; margin:14px 0; }
+  .svcard.edgec { border-left-color:var(--edge); }
+  .svcard.datac { border-left-color:var(--data); }
+  .svcard.extc { border-left-color:var(--ext); }
+  .svcard h3 { margin:0 0 4px; font-size:17px; display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .svcard .port { font:12px ui-monospace, Menlo, monospace; color:var(--muted); font-weight:400; }
+  .svcard .role { margin:0 0 6px; color:var(--muted); }
+  .svcard ul { margin:4px 0; padding-left:20px; }
+  .svcard li { margin:3px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z"/></marker>
+    <marker id="ar" class="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="br" class="r" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z"/></marker>
+  </defs>
+</svg>
+
+<h1>tri-edge</h1>
+<p class="sub">Üç kıtada çalışan küçük bir edge platformu: projenin amacı, servisleri, servislerin birbiriyle nasıl konuştuğu ve gerçek sunucularda nasıl test edildiği</p>
+
+<div class="toc">
+  <a href="#amac">1. Amaç</a><br>
+  <a href="#koken">2. Nereden ortaya çıktı</a><br>
+  <a href="#genel">3. Genel yapı: üç bölge</a><br>
+  <a href="#servisler">4. Servisler ve özellikleri</a><br>
+  <a href="#istek">5. Bir isteğin yolu</a><br>
+  <a href="#kayit">6. Yeni servis kaydı</a><br>
+  <a href="#kimlik">7. Kimlik bilgisinin yayılması</a><br>
+  <a href="#bolgeler">8. Bölgeler arası yönlendirme</a><br>
+  <a href="#veri">9. Veri katmanı</a><br>
+  <a href="#neden">10. Neden VPS'te test ettik</a><br>
+  <a href="#testler">11. Neleri test ettik</a><br>
+  <a href="#kod">12. Kod yapısı</a>
+</div>
+
+<!-- 1 -->
+<h2 id="amac">1. Amaç</h2>
+<p>Büyük bir şirketin önündeki <b>kapı katmanının</b> (edge) küçük ama gerçek çalışan bir kopyasını yapmak. Edge katmanı şu işleri yapar:</p>
+<div class="grid">
+  <div class="card"><b>Self-servis kayıt</b>Bir ekip servisini bir tanım dosyasıyla kaydeder. Servis, kimse proxy'ye dokunmadan saniyeler içinde yayına girer.</div>
+  <div class="card"><b>Bozuk ayar asla canlıya çıkmaz</b>Her yeni ayar önce gerçek bir Envoy programıyla denenir. Eski sürümlere geri dönülebilir.</div>
+  <div class="card"><b>Kiracılar birbirine zarar veremez</b>Hiçbir kiracı başkasının alan adını alamaz, iç servislere yönlendirme yapamaz, ayara kod sokamaz.</div>
+  <div class="card"><b>Kimliği kapı belirler</b>Oturum ve token'ları sidecar kontrol eder. İstemcinin gönderdiği sahte kimlik başlıkları arka uca hiç ulaşmaz.</div>
+  <div class="card"><b>Bölge kaybında veri kaybolmaz</b>Her kullanıcının bir ev bölgesi var. Bir bölge tamamen çökse bile onaylanmış hiçbir yazma kaybolmaz ve kullanıcılar başka bölgeden hizmet almaya devam eder.</div>
+</div>
+<p>Her iddianın arkasında, tekrar çalıştırılabilen bir test var.</p>
+
+<!-- 2 -->
+<h2 id="koken">2. Nereden ortaya çıktı</h2>
+<p>Mayıs 2026'da Atlassian'ın edge ekibinde yaklaşık sekiz yıl çalışmış olan <b>Vasilios Syrakis</b> işten çıkarıldı. Sessizce ayrılmak yerine kurduğu sistemleri anlatan 38 dakikalık bir video çekti. Videoda üç parça var:</p>
+<ul>
+  <li>Her ekibin kendi yük dengeleyicisini açabildiği <b>self-servis bir broker</b>,</li>
+  <li>Binlerce Envoy proxy'sinin ayarını yöneten bir <b>control plane</b>,</li>
+  <li>Jira, Confluence ve Bitbucket için kimlik doğrulama ve hız sınırı yapan bir <b>sidecar</b>.</li>
+</ul>
+<p>tri-edge, bu fikrin küçük ölçekte, sıfırdan yazılmış bir uygulaması. Tasarımın asıl sahibi Vasilios Syrakis ve Atlassian edge ekibi.</p>
+<table>
+  <tr><th>Videodaki parça</th><th>tri-edge karşılığı</th></tr>
+  <tr><td>Broker: FastAPI + SQS + DynamoDB</td><td><b>broker</b>: Spring Boot, işler PostgreSQL'deki bir kuyrukta</td></tr>
+  <tr><td>Sovereign control plane</td><td><b>control-plane</b>: Java, Envoy'un resmi <code>java-control-plane</code> kütüphanesi</td></tr>
+  <tr><td>Rust auth sidecar</td><td><b>edge-sidecar</b>: Java, kararları bellekten veriyor</td></tr>
+  <tr><td>Şirket içi kimlik</td><td><b>identity</b>: kayıt, giriş, JWT, token'lar</td></tr>
+</table>
+
+<!-- 3 -->
+<h2 id="genel">3. Genel yapı: üç bölge</h2>
+<p>Platform üç kıtada aynı anda çalışıyor. <b>Her bölgede bütün servisler var</b>, yani her bölge tek başına hizmet verebilir. Bölgeler birbirine şifreli bir WireGuard ağıyla bağlı.</p>
+<div class="fig">
+<svg viewBox="0 0 880 420" role="img" aria-label="Üç bölge ve aralarındaki bağlantılar">
+  <!-- users -->
+  <rect class="ext" x="355" y="10" width="170" height="44" rx="8"/>
+  <text class="t" x="440" y="30" text-anchor="middle">Kullanıcılar</text>
+  <text class="s" x="440" y="46" text-anchor="middle">en yakın bölgeye bağlanır</text>
+  <path class="arrow" d="M380,54 L150,108"/>
+  <path class="arrow" d="M440,54 L440,108"/>
+  <path class="arrow" d="M500,54 L730,108"/>
+
+  <!-- eu -->
+  <rect class="region" x="20" y="110" width="260" height="210" rx="12"/>
+  <text class="t" x="150" y="132" text-anchor="middle">eu · Nürnberg</text>
+  <rect class="edge" x="40" y="144" width="220" height="30" rx="6"/><text class="lab" x="150" y="163" text-anchor="middle">Envoy + edge-sidecar ×2</text>
+  <rect class="svc" x="40" y="180" width="220" height="30" rx="6"/><text class="lab" x="150" y="199" text-anchor="middle">identity · broker · control-plane ×2</text>
+  <rect class="data" x="40" y="216" width="220" height="44" rx="6"/><text class="lab" x="150" y="234" text-anchor="middle">PostgreSQL: <tspan font-weight="700">eu lider</tspan></text><text class="s" x="150" y="251" text-anchor="middle">us ve ap kümelerinin yedekleri</text>
+  <rect class="data" x="40" y="266" width="220" height="30" rx="6"/><text class="lab" x="150" y="285" text-anchor="middle">etcd üyesi</text>
+
+  <!-- us -->
+  <rect class="region" x="310" y="110" width="260" height="210" rx="12"/>
+  <text class="t" x="440" y="132" text-anchor="middle">us · Ashburn</text>
+  <rect class="edge" x="330" y="144" width="220" height="30" rx="6"/><text class="lab" x="440" y="163" text-anchor="middle">Envoy + edge-sidecar ×2</text>
+  <rect class="svc" x="330" y="180" width="220" height="30" rx="6"/><text class="lab" x="440" y="199" text-anchor="middle">identity · broker · control-plane ×2</text>
+  <rect class="data" x="330" y="216" width="220" height="44" rx="6"/><text class="lab" x="440" y="234" text-anchor="middle">PostgreSQL: <tspan font-weight="700">us lider</tspan></text><text class="s" x="440" y="251" text-anchor="middle">eu ve ap kümelerinin yedekleri</text>
+  <rect class="data" x="330" y="266" width="220" height="30" rx="6"/><text class="lab" x="440" y="285" text-anchor="middle">etcd üyesi</text>
+
+  <!-- ap -->
+  <rect class="region" x="600" y="110" width="260" height="210" rx="12"/>
+  <text class="t" x="730" y="132" text-anchor="middle">ap · Singapur</text>
+  <rect class="edge" x="620" y="144" width="220" height="30" rx="6"/><text class="lab" x="730" y="163" text-anchor="middle">Envoy + edge-sidecar ×2</text>
+  <rect class="svc" x="620" y="180" width="220" height="30" rx="6"/><text class="lab" x="730" y="199" text-anchor="middle">identity · broker · control-plane ×2</text>
+  <rect class="data" x="620" y="216" width="220" height="44" rx="6"/><text class="lab" x="730" y="234" text-anchor="middle">PostgreSQL: <tspan font-weight="700">ap lider</tspan></text><text class="s" x="730" y="251" text-anchor="middle">eu ve us kümelerinin yedekleri</text>
+  <rect class="data" x="620" y="266" width="220" height="30" rx="6"/><text class="lab" x="730" y="285" text-anchor="middle">etcd üyesi</text>
+
+  <!-- links -->
+  <path class="dash2" d="M282,240 L308,240"/>
+  <path class="dash2" d="M572,240 L598,240"/>
+  <path class="dash2" d="M150,322 C150,348 730,348 730,322"/>
+  <text class="lab" x="440" y="362" text-anchor="middle">WireGuard ağı (10.66.0.x): veritabanı kopyalama, etcd oylaması, bölgeler arası yönlendirme</text>
+  <text class="s" x="440" y="379" text-anchor="middle">Gecikme: eu ↔ us ~98 ms · eu ↔ ap ~160 ms</text>
+
+  <rect class="ext" x="300" y="390" width="280" height="24" rx="6"/>
+  <text class="s" x="440" y="406" text-anchor="middle">+ gözlem sunucusu (Grafana, Prometheus)</text>
+</svg>
+</div>
+<div class="legend"><span class="lg-edge">Kapı (Envoy + sidecar)</span><span class="lg-svc">Platform servisleri</span><span class="lg-data">Veri</span><span class="lg-remote">Bölgeler arası bağlantı</span></div>
+<p class="cap">Her bölgede her servisten iki kopya çalışıyor. Biri çöker ya da güncellenirken yeniden başlarsa diğeri devam ediyor.</p>
+
+<!-- 4 -->
+<h2 id="servisler">4. Servisler ve özellikleri</h2>
+<p>Her bölgede aynı servisler çalışıyor ve platform servislerinin her birinden iki kopya var. Aşağıda her servisin ne yaptığı ve kodda hangi önemli özelliklerin olduğu anlatılıyor.</p>
+
+<div class="svcard edgec">
+<h3>Envoy <span class="port">:8080</span></h3>
+<p class="role">Kapıdaki bekçi. Her istek önce buraya gelir. Ayarını kendisi tutmaz; control-plane'den canlı olarak alır (xDS).</p>
+<ul>
+  <li><b>Kimlik kontrolü:</b> Her isteği arka uca göndermeden önce sidecar'a sorar (<code>ext_authz</code>). Sidecar'ın iki kopyası var; biri cevap vermezse diğerine tekrar sorar.</li>
+  <li><b>İstemci başına hız sınırı:</b> Bir rotada hız sınırı varsa (örneğin giriş için dakikada 20 istek), her IP adresinin kendi sayacı olur. Bir kişi sınırı aşınca diğerleri etkilenmez.</li>
+  <li><b>İsteği temizler ve sınırlar:</b>
+    <ul>
+      <li>Yolları normalleştirir: <code>/../</code> çözülür, <code>//</code> birleştirilir, kaçışlı eğik çizgiler ele alınır.</li>
+      <li>Alt çizgili başlıkları kabul etmez.</li>
+      <li>Başlıkların 10 sn içinde gelmesini ister; boşta kalan istekleri 300 sn'de kapatır.</li>
+      <li>Bağlantı başına en fazla 100 eşzamanlı akış ve 32 KB tampon kullanır.</li>
+    </ul>
+    Ön ek kuralları sadece tam yol parçalarıyla eşleşir; <code>/v1</code> kuralı <code>/v1evil</code>'i yakalamaz.</li>
+  <li><b>İç başlıkları siler:</b> <code>x-target-region</code> ve bölgeler arası "hop" başlığı yerel arka uca hiç gitmez. Hop başlığını sadece diğer bölgelerin Envoy'ları gönderebilir; böylece istekler bölgeler arasında döngüye giremez.</li>
+  <li><b>İki kopyalı arka uçlar:</b> Platform servislerinin iki kopyası her saniye sağlık kontrolünden geçer. Hata veren kopya 5 sn devreden çıkar. Bağlantı reddedilirse istek diğer kopyada tekrar denenir. Bu yerel arka uçlarda da, diğer bölgelere giden yolda da böyle.</li>
+  <li><b>Eski bağlantıyı kullanmaz:</b> Arka uç bağlantıları 4 sn boşta kalınca Envoy tarafından kapatılır. Böylece karşı tarafın çoktan kapattığı bir bağlantıya istek gönderilmez.</li>
+  <li><b>Kiracı trafiği ayrı adresten çıkar:</b> Kiracıların arka uçlarına giden trafik ayrı bir kaynak adresten ve sadece IPv4 üzerinden gider. Böylece iç servislere giden trafikten ayrılır.</li>
+  <li><b>İzleme:</b> İsteklerin %10'u için iz (trace) başlatır ve gözlem sunucusuna gönderir.</li>
+</ul>
+</div>
+
+<div class="svcard edgec">
+<h3>edge-sidecar <span class="port">gRPC :9001 / :9002</span></h3>
+<p class="role">Envoy'a her istek için "bu kim, girebilir mi, hangi bölgeye gitmeli?" cevabını verir. Veritabanına her istekte gitmez; kararı bellekten verir.</p>
+<ul>
+  <li><b>Kimlik doğrulama yolları:</b> Her rota şunlardan birini ister: hiçbiri, JWT (tarayıcı oturumu), PAT (kişisel token), ikisinden biri, ya da tamamen yasak. Rotanın istediği izinler (scope, örneğin <code>edge:write</code>) de kontrol edilir.</li>
+  <li><b>Bellekteki kimlik dizini:</b> Kullanıcılar, token özetleri ve yasak listesi bellekte durur. Açılışta veritabanından bir kez yüklenir. Sonra her değişiklik (yeni token, iptal, yasak) olay akışıyla (outbox) gelir; iptal ve yasak 1 sn'den kısa sürede uygulanır.</li>
+  <li><b>JWT doğrulama:</b> JWT'ler identity'nin yayımladığı açık anahtarla (<code>/.well-known/jwks.json</code>) doğrulanır. Bunun için veritabanına gidilmez.</li>
+  <li><b>Yeni token için yedek yol:</b> Yeni oluşturulan bir token olay akışıyla henüz gelmediyse, sidecar onu üç veritabanının liderine aynı anda sorar. Bu sorgunun kuralları:
+    <ul>
+      <li>En fazla 150 ms beklenir.</li>
+      <li>Hiçbir yerde bulunamayan token 5 sn "yok" olarak hatırlanır.</li>
+      <li>Aynı anda en fazla 16 sorgu yapılır; fazlası beklemeden reddedilir.</li>
+      <li>İptal edilmiş token'lar ve yasaklı kullanıcılar bu yolda da reddedilir.</li>
+    </ul>
+    Böylece yeni token ilk istekte reddedilmez, rastgele token'larla veritabanı da yorulmaz.</li>
+  <li><b>Sahte başlıkları siler:</b> İstemciden gelen <code>x-user-*</code>, <code>x-tenant-*</code>, <code>x-target-region</code>, <code>x-backend-set</code> ve <code>x-internal-*</code> başlıklarının hepsi silinir. Yerine sidecar'ın doğruladığı gerçek kimlik konur. Kullanıcının platform token'ı da kiracının arka ucuna gönderilmez.</li>
+  <li><b>Hedef bölge:</b> Her kümenin liderinin nerede olduğunu etcd'den düzenli olarak öğrenir. etcd cevap vermezse son bilinen değeri kullanır. Kullanıcının verisine dokunan istekler için Envoy'a hedef bölgeyi söyler.</li>
+  <li><b>Kiracı kancası (hook):</b> Bir kiracı kendi yetki kontrolünü yazabilir. Sidecar bu kontrolü gRPC ile çağırır; kontrol izin verebilir (izin verilen <code>x-tenant-*</code> başlıklarını ekleyerek) ya da reddedebilir. Kanca cevap vermezse, kiracının seçimine göre istek ya 503 ile reddedilir ya da geçirilir.</li>
+  <li><b>Isınma:</b> Açılışta trafiği kabul etmeden önce kendi kendine sahte kontroller yaparak Java'yı ısıtır. Böylece ilk gerçek istekler yavaş olmaz.</li>
+</ul>
+</div>
+
+<div class="svcard svcc">
+<h3>identity <span class="port">:8130 / :8131</span></h3>
+<p class="role">Hesaplar, giriş ve token'lar: platformun ortak kimlik servisi. Her kullanıcının verisi kendi ev bölgesinin veritabanında durur.</p>
+<ul>
+  <li><b>Kayıt, giriş, çıkış:</b> <code>/v1/signup</code>, <code>/v1/login</code>, <code>/v1/logout</code>, <code>/v1/users/me</code>.</li>
+  <li><b>Kullanıcı adı ve e-posta dünya genelinde tek:</b> Kayıt sırasında ad ve e-posta etcd'de üç bölge için birden ayrılır. Aynı adı iki kıtada aynı anda alan olamaz. Yarıda kalan ayırmaları bir temizlikçi (janitor) siler.</li>
+  <li><b>Şifreler Argon2 ile</b> saklanır. Bu, kaba kuvvetle kırılması çok pahalı bir yöntem.</li>
+  <li><b>Kaba kuvvet koruması:</b> Belirli sayıda başarısız girişten sonra hesap kısa süre kilitlenir. Her yeni hatada süre ikiye katlanır, en fazla 15 dakikaya kadar.</li>
+  <li><b>Kısa ömürlü JWT:</b> Erişim token'ı ES256 ile imzalanır ve <b>2 dakika</b> geçerlidir. İçinde kullanıcının ev bölgesi de yazar. Açık anahtarlar <code>/.well-known/jwks.json</code> adresinde yayımlanır.</li>
+  <li><b>Yenileme çerezi:</b> 30 gün geçerli, <code>HttpOnly</code>, yani JavaScript okuyamaz. Her kullanımda yenisiyle değiştirilir. Eski bir çerez tekrar kullanılırsa (çalınmış olabilir) o oturum zincirinin tamamı iptal edilir.</li>
+  <li><b>Kişisel erişim token'ları (PAT):</b> <code>tep_</code> ile başlar ve sadece özeti saklanır. İzinleri seçilebilir (<code>edge:read</code>, <code>edge:write</code>). Varsayılan ömrü 30 gün, en fazla 365 gün. İptal edilebilir; iptal edilen adla yeni token açılabilir.</li>
+  <li><b>Yönetici işlemleri:</b> <code>/v1/admin/users/{id}/ban</code>. Bir yönetici başka kıtada yaşayan bir kullanıcıyı da yasaklayabilir. Yasak bütün oturumları ve token'ları hemen geçersiz kılar.</li>
+  <li><b>Olay yayımlama:</b> Her değişiklik, veriyle aynı işlemde bir outbox olayı olarak yazılır. Sidecar'lar bu olayları izler; olay asla kaybolmaz ya da veriden önce gitmez.</li>
+</ul>
+</div>
+
+<div class="svcard svcc">
+<h3>broker <span class="port">:8110 / :8111</span></h3>
+<p class="role">Ekiplerin servislerini (kiracıları) kaydettiği self-servis kapı. Open Service Broker (OSB) standardını kullanır.</p>
+<ul>
+  <li><b>OSB API:</b> <code>/v2/catalog</code>, servis oluşturma (PUT), güncelleme (PATCH), silme (DELETE) ve <code>last_operation</code>. İşlemler eşzamansız: istek hemen kabul edilir, sonucu sonradan sorulur.</li>
+  <li><b>Kiracı API'si:</b> <code>/api/tenants</code>. Kiracının bütün sürümleri saklanır; iki sürüm arasındaki fark görülebilir (<code>/diff</code>) ve herhangi bir eski sürüme geri dönülebilir (<code>/rollback</code>).</li>
+  <li><b>Ad ve alan adı çalınamaz:</b> Kiracı adları ve alan adları (host) etcd'de üç bölge için birden ayrılır. Başka bir kiracının alan adını almaya çalışan reddedilir. Yarıda kalan ayırmaları bir temizlikçi siler.</li>
+  <li><b>Veritabanında iş kuyruğu:</b> İstekler PostgreSQL'deki bir kuyruğa yazılır ve arka plandaki işçi işler. Kuyruk veriyle aynı veritabanında olduğu için iş kaybolmaz. Başarısız işler belirli sayıda tekrar denenir.</li>
+  <li><b>İşçi lider bölgede çalışır:</b> Bir kümenin işlerini sadece o kümenin liderinin bulunduğu bölgedeki broker işler. Böylece aynı iş iki kez yapılmaz.</li>
+  <li><b>Yayından önce doğrulama:</b> Her yeni sürüm, yayına girmeden önce control-plane'e doğrulatılır. Reddedilen sürüm hiçbir Envoy'a ulaşmaz.</li>
+  <li><b>"Hazır" bilgisi:</b> Kiracının hangi bölgelerde yayında olduğunu etcd'den okur ve ekibe bildirir.</li>
+</ul>
+</div>
+
+<div class="svcard svcc">
+<h3>control-plane <span class="port">:8100 / :8101</span></h3>
+<p class="role">Kiracı tanımlarını Envoy ayarına çevirir, dener ve Envoy'lara canlı olarak dağıtır.</p>
+<ul>
+  <li><b>Kaynaklar:</b> Platformun kendi rotaları bir dosyadan gelir (<code>platform.yaml</code>). Kiracılar veritabanından yüklenir ve üç kümenin outbox'ı izlenerek güncel tutulur.</li>
+  <li><b>Ayar üretimi:</b> Her kiracı için Envoy'un dinleyici, rota ve küme (cluster) ayarlarını üretir. Hız sınırı, zaman aşımı, tekrar deneme, sağlık kontrolü ve iki kopya ayarları burada kurulur (Envoy bölümündeki özellikler).</li>
+  <li><b>Arka uç adres kontrolü:</b> Kiracının arka ucu ya da kancası şunlara gidemez:
+    <ul>
+      <li>Doğrudan IP adresleri</li>
+      <li><code>.localhost</code> ve <code>.internal</code> adları</li>
+      <li>Yasaklı adlar</li>
+    </ul>
+    Diğer alan adları DNS'te sorgulanır; <b>bütün</b> adresleri genel internette değilse reddedilir. Bu, "masum görünen ama içeriye çıkan" adları (örneğin <code>10.66.0.1.nip.io</code>) yakalar.</li>
+  <li><b>Gerçek Envoy ile deneme:</b> Üretilen ayar geçici bir dosyaya yazılır ve gerçek Envoy programı doğrulama modunda çalıştırılır. Envoy kabul etmezse ayar reddedilir.</li>
+  <li><b>Canlı dağıtım (xDS):</b> Ayarlar Envoy'lara canlı gönderilir. Envoy yeniden başlamaz, açık bağlantılar kopmaz. Envoy'un kabul (ACK) ya da ret (NACK) cevapları izlenir.</li>
+  <li><b>"Yayında" raporu:</b> Envoy bir kiracının ayarını kabul edince, o kiracının bu bölgede yayında olduğu etcd'ye yazılır.</li>
+</ul>
+</div>
+
+<div class="svcard extc">
+<h3>echo <span class="port">:8180</span></h3>
+<p class="role">Gelen isteği (yol, başlıklar, kimlik) aynen geri döndüren küçük bir arka uç. Testlerde örnek kiracı olarak kullanılır. Güvenlik testleri, arka ucun hangi başlıkları gördüğünü bununla kontrol ediyor.</p>
+</div>
+
+<div class="svcard datac">
+<h3>PostgreSQL + Patroni <span class="port">:5431 / :5432 / :5433</span></h3>
+<p class="role">Üç veritabanı kümesi var (eu, us, ap). Her kümenin üç üyesi var: lider kendi bölgesinde, yedekler diğer iki kıtada.</p>
+<ul>
+  <li><b>Senkron kopyalama (<code>ANY 1</code>):</b> Bir yazma, başka kıtadaki en az bir yedek onu alana kadar onaylanmaz. Böylece onaylanan veri asla kaybolmaz.</li>
+  <li><b>Otomatik lider seçimi:</b> Lider çökerse Patroni, onaylanmış her yazmaya sahip olan yedeği lider yapar. Kararı etcd'deki çoğunluk oylamasıyla verir.</li>
+  <li><b>Ölü bağlantı temizliği:</b> TCP keepalive ayarları (10 sn bekle, 5 sn arayla 3 kez dene, 25 sn kullanıcı zaman aşımı) sayesinde, kapanan bir sunucunun açık kalan bağlantıları ~25 sn'de kapanır. Bağlantı yerleri dolmaz.</li>
+  <li><b>Eve dönüş:</b> Kapanan bölge geri gelince liderlik ev bölgesine geri verilir. Kopyanın hazır olması beklenir, gerekirse 120 sn boyunca tekrar denenir ve Patroni'nin cevabı log'a yazılır.</li>
+</ul>
+</div>
+
+<div class="svcard datac">
+<h3>etcd <span class="port">:2379</span></h3>
+<p class="role">Üç bölgeye yayılmış küçük, tutarlı bir anahtar-değer deposu. Çoğunluk oylamasıyla çalışır.</p>
+<ul>
+  <li><b>Burada tutulanlar:</b> Veritabanı liderlerinin yeri, dünya genelinde tek olması gereken adlar (kullanıcı adı, e-posta, kiracı adı, alan adı) ve kiracıların hangi bölgede yayında olduğu.</li>
+  <li><b>Parolalı erişim:</b> Her servis kendi kullanıcı adı ve parolasıyla bağlanır. etcd sadece iç ağda dinler.</li>
+  <li><b>Çoğunluk kuralı:</b> 3 üyeden 2'si olmadan yazma kabul edilmez. Bölünmüş ağda iki ayrı "doğru" oluşmasını bu engeller.</li>
+</ul>
+</div>
+
+<div class="svcard extc">
+<h3>Ortak kütüphane (libs/common)</h3>
+<p class="role">Bütün Java servislerinin kullandığı ortak parçalar.</p>
+<ul>
+  <li><b>Küme bağlantıları:</b> Her servis üç kümenin her birine ayrı bağlantı havuzu tutar. Her isteği doğru kümeye (kullanıcının ev kümesine) yönlendirir.</li>
+  <li><b>Sunucu sunucu bağlanma:</b> Bir kümenin üç adresini sırayla dener ve en son çalışan adresi hatırlar. Cevap vermeyen adresi 10 sn listenin sonuna atar. Böylece kapanmış bir bölge yüzünden her bağlantı beklemez.</li>
+  <li><b>Lider koruması:</b> Yazma işlemleri sadece liderde yapılır. Bağlanılan sunucu lider değilse yazma reddedilir.</li>
+  <li><b>Outbox izleyici:</b> Kümelerin olay tablolarını izler ve nerede kaldığını kaydeder. Servis yeniden başlasa da hiçbir olay kaçmaz.</li>
+  <li><b>etcd istemcisi</b> ve <b>lider bulucu</b> (hangi kümenin lideri hangi bölgede).</li>
+  <li><b>Kibar kapanış (drain):</b> Servis kapanırken önce yeni trafiği reddeder ve Envoy'un bunu fark etmesi için 3 sn bekler, sonra kapanır. Güncelleme sırasında hata olmamasının bir sebebi bu.</li>
+</ul>
+</div>
+
+<div class="svcard extc">
+<h3>Sunucu altyapısı (deploy/hetzner)</h3>
+<p class="role">Gerçek sunucuları kuran, test eden ve silen betikler.</p>
+<ul>
+  <li><b><code>regions.sh up / heal / down</code>:</b> 4 sunucuyu kurar, bölgeleri WireGuard ile bağlar ve servisleri başlatır. Kapanan bölgeyi geri getirir (heal) ya da her şeyi siler (down).</li>
+  <li><b>Güvenlik duvarı:</b> Dışarıdan sadece SSH, WireGuard ve Envoy metrikleri açık. Kenar (8080) sadece testi çalıştıranın IP'sine açık.</li>
+  <li><b>Kendini onaran zamanlayıcı:</b> Her sunucuda 30 sn'de bir çalışır. Kendiliğinden çöken ve Docker'ın yeniden başlatmaktan vazgeçtiği servisleri (örneğin disk dolunca) başlatır. Testlerin bilerek durdurduğu servislere dokunmaz.</li>
+  <li><b>İmzalı imajlar:</b> <code>main</code>'deki her commit'in imajları imzalanıp yayımlanır. <code>regions.sh deploy &lt;sha&gt;</code> bölgeleri tek tek günceller.</li>
+  <li><b><code>scenarios.sh</code> ve <code>run-tests.sh</code>:</b> 11. bölümdeki bütün senaryolar ve 25 adımlık tam test.</li>
+</ul>
+</div>
+
+<!-- 5 -->
+<h2 id="istek">5. Bir isteğin yolu (bölge içinde)</h2>
+<p>Bir kullanıcının isteği şu adımlardan geçer:</p>
+<div class="fig">
+<svg viewBox="0 0 880 330" role="img" aria-label="Bir isteğin bölge içindeki yolu">
+  <rect class="ext" x="20" y="135" width="130" height="56" rx="8"/>
+  <text class="t" x="85" y="160" text-anchor="middle">Kullanıcı</text>
+  <text class="s" x="85" y="177" text-anchor="middle">JWT / PAT ile</text>
+
+  <rect class="edge" x="240" y="120" width="160" height="86" rx="10"/>
+  <text class="t" x="320" y="155" text-anchor="middle">Envoy</text>
+  <text class="s" x="320" y="173" text-anchor="middle">:8080</text>
+
+  <rect class="edge" x="240" y="10" width="160" height="66" rx="10"/>
+  <text class="t" x="320" y="38" text-anchor="middle">edge-sidecar</text>
+  <text class="s" x="320" y="56" text-anchor="middle">bellekten karar</text>
+
+  <rect class="svc" x="560" y="10" width="170" height="50" rx="8"/>
+  <text class="t" x="645" y="32" text-anchor="middle">identity</text>
+  <text class="s" x="645" y="48" text-anchor="middle">/v1/login, /v1/tokens…</text>
+
+  <rect class="svc" x="560" y="80" width="170" height="50" rx="8"/>
+  <text class="t" x="645" y="102" text-anchor="middle">broker</text>
+  <text class="s" x="645" y="118" text-anchor="middle">/v2/…, /api/tenants</text>
+
+  <rect class="ext" x="560" y="150" width="170" height="50" rx="8"/>
+  <text class="t" x="645" y="172" text-anchor="middle">kiracı arka ucu</text>
+  <text class="s" x="645" y="188" text-anchor="middle">ör. echo</text>
+
+  <rect class="remote" x="560" y="240" width="170" height="56" rx="8"/>
+  <text class="t" x="645" y="263" text-anchor="middle">başka bölge</text>
+  <text class="s" x="645" y="280" text-anchor="middle">kullanıcının ev bölgesi</text>
+
+  <!-- arrows -->
+  <path class="arrow" d="M150,163 L238,163"/>
+  <circle class="badge" cx="194" cy="150" r="10"/><text class="num" x="194" y="154" text-anchor="middle">1</text>
+
+  <path class="arrow" d="M300,118 L300,78"/>
+  <circle class="badge" cx="284" cy="98" r="10"/><text class="num" x="284" y="102" text-anchor="middle">2</text>
+  <path class="arrow" d="M340,78 L340,118"/>
+  <circle class="badge" cx="356" cy="98" r="10"/><text class="num" x="356" y="102" text-anchor="middle">3</text>
+
+  <path class="arrow" d="M402,140 L558,38"/>
+  <path class="arrow" d="M402,155 L558,105"/>
+  <path class="arrow" d="M402,170 L558,175"/>
+  <circle class="badge" cx="470" cy="128" r="10"/><text class="num" x="470" y="132" text-anchor="middle">4</text>
+
+  <path class="dash" d="M402,195 L558,265"/>
+  <circle cx="470" cy="244" r="10" fill="var(--remote)"/><text class="num" x="470" y="248" text-anchor="middle">5</text>
+</svg>
+</div>
+<ol class="steps">
+  <li>Kullanıcı en yakın bölgedeki Envoy'a bağlanır.</li>
+  <li>Envoy isteği arka uca göndermeden önce sidecar'a sorar (gRPC, <code>ext_authz</code>).</li>
+  <li>Sidecar bellekten cevap verir:
+    <ul>
+      <li>Kimlik: JWT imzasını ya da token özetini kontrol eder.</li>
+      <li>Yetki: rotanın istediği izinlere (scope) bakar.</li>
+      <li>Hedef: kullanıcının ev bölgesini ve o bölgenin veritabanı liderinin nerede olduğunu söyler (<code>x-target-region</code>).</li>
+    </ul>
+    Envoy, istemciden gelen <code>x-user-*</code> başlıklarını siler ve yerine sidecar'ın doğruladığı gerçek kimliği koyar.</li>
+  <li>İstek doğru servise gider: identity, broker ya da kiracının kendi arka ucu.</li>
+  <li>Kullanıcının verisi başka bölgedeyse, istek o bölgeye yönlendirilir (bkz. bölüm 8).</li>
+</ol>
+
+<!-- 6 -->
+<h2 id="kayit">6. Yeni bir servis (kiracı) kaydı</h2>
+<p>Bir ekip servisini kaydettiğinde, kimse Envoy'a elle dokunmadan şu zincir çalışır:</p>
+<div class="fig">
+<svg viewBox="0 0 880 300" role="img" aria-label="Kiracı kayıt akışı">
+  <rect class="ext" x="20" y="30" width="120" height="50" rx="8"/>
+  <text class="t" x="80" y="52" text-anchor="middle">Ekip</text>
+  <text class="s" x="80" y="68" text-anchor="middle">tanım dosyası</text>
+
+  <rect class="svc" x="200" y="30" width="150" height="50" rx="8"/>
+  <text class="t" x="275" y="52" text-anchor="middle">broker</text>
+  <text class="s" x="275" y="68" text-anchor="middle">doğrular, kuyruğa koyar</text>
+
+  <rect class="data" x="200" y="200" width="150" height="56" rx="8"/>
+  <text class="t" x="275" y="222" text-anchor="middle">PostgreSQL</text>
+  <text class="s" x="275" y="240" text-anchor="middle">kiracı + outbox olayı</text>
+
+  <rect class="svc" x="430" y="30" width="170" height="50" rx="8"/>
+  <text class="t" x="515" y="52" text-anchor="middle">control-plane</text>
+  <text class="s" x="515" y="68" text-anchor="middle">/internal/v1/validate</text>
+
+  <rect class="ext" x="415" y="120" width="200" height="44" rx="8"/>
+  <text class="t" x="515" y="140" text-anchor="middle">gerçek Envoy ile deneme</text>
+  <text class="s" x="515" y="155" text-anchor="middle">bozuksa reddedilir</text>
+
+  <rect class="svc" x="430" y="200" width="170" height="56" rx="8"/>
+  <text class="t" x="515" y="222" text-anchor="middle">control-plane</text>
+  <text class="s" x="515" y="240" text-anchor="middle">her bölgede, outbox'ı izler</text>
+
+  <rect class="edge" x="690" y="200" width="160" height="56" rx="8"/>
+  <text class="t" x="770" y="222" text-anchor="middle">Envoy</text>
+  <text class="s" x="770" y="240" text-anchor="middle">xDS ile canlı ayar</text>
+
+  <rect class="data" x="690" y="30" width="160" height="50" rx="8"/>
+  <text class="t" x="770" y="52" text-anchor="middle">etcd</text>
+  <text class="s" x="770" y="68" text-anchor="middle">"bu bölgede yayında"</text>
+
+  <path class="arrow" d="M140,55 L198,55"/><circle class="badge" cx="169" cy="42" r="10"/><text class="num" x="169" y="46" text-anchor="middle">1</text>
+  <path class="arrow" d="M352,55 L428,55"/><circle class="badge" cx="390" cy="42" r="10"/><text class="num" x="390" y="46" text-anchor="middle">2</text>
+  <path class="arrow2" d="M515,82 L515,118"/>
+  <path class="arrow" d="M275,82 L275,198"/><circle class="badge" cx="259" cy="140" r="10"/><text class="num" x="259" y="144" text-anchor="middle">3</text>
+  <path class="arrow" d="M352,228 L428,228"/><circle class="badge" cx="390" cy="215" r="10"/><text class="num" x="390" y="219" text-anchor="middle">4</text>
+  <path class="arrow" d="M602,228 L688,228"/><circle class="badge" cx="645" cy="215" r="10"/><text class="num" x="645" y="219" text-anchor="middle">5</text>
+  <path class="arrow" d="M770,198 L770,82"/><circle class="badge" cx="786" cy="140" r="10"/><text class="num" x="786" y="144" text-anchor="middle">6</text>
+  <path class="arrow" d="M688,48 C560,0 380,0 300,28"/><circle class="badge" cx="490" cy="12" r="10"/><text class="num" x="490" y="16" text-anchor="middle">7</text>
+</svg>
+</div>
+<ol class="steps">
+  <li>Ekip kiracı tanımını broker'a gönderir: alan adı, rotalar, arka uç adresi, izinler.</li>
+  <li>Broker tanımı control-plane'e doğrulatır. control-plane ayarı üretir ve <b>gerçek bir Envoy programıyla</b> dener. Ayar bozuksa, alan adı başkasınınsa ya da arka uç bir iç adrese gidiyorsa reddedilir.</li>
+  <li>Broker kiracıyı ve bir "outbox" olayını aynı işlemde veritabanına yazar. Böylece olay asla kaybolmaz.</li>
+  <li>Her bölgedeki control-plane outbox'ı izler ve değişikliği görür.</li>
+  <li>Yeni ayarı Envoy'lara xDS ile canlı olarak gönderir. Envoy yeniden başlamaz, bağlantılar kopmaz.</li>
+  <li>Envoy ayarı kabul edince (ACK), control-plane etcd'ye "bu kiracı bu bölgede yayında" yazar.</li>
+  <li>Broker bunu etcd'den okur ve ekibe "hazır" der. Testlerde bu iş birkaç saniye sürdü.</li>
+</ol>
+
+<!-- 7 -->
+<h2 id="kimlik">7. Kimlik bilgisinin yayılması</h2>
+<p>Sidecar her istekte veritabanına gitmez; bilgiyi bellekte tutar. Bellek şöyle güncel kalıyor:</p>
+<div class="fig">
+<svg viewBox="0 0 880 250" role="img" aria-label="Kimlik değişikliklerinin sidecar'lara yayılması">
+  <rect class="svc" x="20" y="90" width="150" height="56" rx="8"/>
+  <text class="t" x="95" y="113" text-anchor="middle">identity</text>
+  <text class="s" x="95" y="131" text-anchor="middle">token, yasak, kayıt</text>
+
+  <rect class="data" x="250" y="90" width="170" height="56" rx="8"/>
+  <text class="t" x="335" y="113" text-anchor="middle">PostgreSQL</text>
+  <text class="s" x="335" y="131" text-anchor="middle">ev kümesi + outbox</text>
+
+  <rect class="edge" x="520" y="20" width="170" height="50" rx="8"/>
+  <text class="t" x="605" y="42" text-anchor="middle">sidecar · eu</text>
+  <text class="s" x="605" y="58" text-anchor="middle">bellek güncellenir</text>
+  <rect class="edge" x="520" y="93" width="170" height="50" rx="8"/>
+  <text class="t" x="605" y="115" text-anchor="middle">sidecar · us</text>
+  <text class="s" x="605" y="131" text-anchor="middle">bellek güncellenir</text>
+  <rect class="edge" x="520" y="166" width="170" height="50" rx="8"/>
+  <text class="t" x="605" y="188" text-anchor="middle">sidecar · ap</text>
+  <text class="s" x="605" y="204" text-anchor="middle">bellek güncellenir</text>
+
+  <rect class="ext" x="740" y="93" width="125" height="50" rx="8"/>
+  <text class="t" x="802" y="115" text-anchor="middle">Envoy</text>
+  <text class="s" x="802" y="131" text-anchor="middle">&lt; 1 sn'de geçerli</text>
+
+  <path class="arrow" d="M172,118 L248,118"/><text class="s" x="210" y="108" text-anchor="middle">yazar</text>
+  <path class="arrow" d="M422,108 L518,48"/>
+  <path class="arrow" d="M422,118 L518,118"/>
+  <path class="arrow" d="M422,128 L518,188"/>
+  <text class="s" x="440" y="62" text-anchor="middle">olay akışı</text>
+  <path class="arrow" d="M692,118 L738,118"/>
+  <path class="dash" d="M518,205 C430,232 345,220 335,148"/>
+  <text class="lab" x="440" y="242" text-anchor="middle">bellekte yoksa: lider veritabanına sor (en fazla 150 ms)</text>
+</svg>
+</div>
+<ul>
+  <li>identity her değişikliği (yeni token, iptal, yasak) bir <b>outbox olayı</b> olarak veritabanına yazar.</li>
+  <li>Her bölgedeki sidecar bu olayları izler ve belleğini günceller. Testlerde iptal ve yasak <b>0,25–0,7 sn</b> içinde üç kıtada geçerli oldu.</li>
+  <li>JWT'ler identity'nin yayımladığı açık anahtarla (<code>/.well-known/jwks.json</code>) doğrulanır. Bunun için veritabanına gitmek gerekmez.</li>
+  <li><b>Yedek yol:</b> Yeni oluşturulan bir token henüz belleğe ulaşmadıysa, sidecar onu lider veritabanlarına sorar. Bu sorgu en fazla 150 ms sürer. Bulunamayan token'lar 5 sn hatırlanır ve aynı anda en fazla 16 sorgu yapılır. Böylece yeni token ilk istekte reddedilmez.</li>
+</ul>
+
+<!-- 8 -->
+<h2 id="bolgeler">8. Bölgeler arası yönlendirme</h2>
+<p>Okumaların çoğu en yakın bölgede cevaplanır. Kullanıcının verisini <b>değiştiren</b> istekler ise o kullanıcının ev kümesinin <b>şu anki liderine</b> gitmek zorunda.</p>
+<div class="fig">
+<svg viewBox="0 0 880 270" role="img" aria-label="Bölgeler arası yönlendirme ve ikinci kopyalar">
+  <rect class="region" x="20" y="20" width="370" height="230" rx="12"/>
+  <text class="t" x="205" y="44" text-anchor="middle">us (kullanıcının bağlandığı bölge)</text>
+  <rect class="ext" x="40" y="70" width="110" height="46" rx="8"/>
+  <text class="t" x="95" y="91" text-anchor="middle">eu kullanıcısı</text>
+  <text class="s" x="95" y="107" text-anchor="middle">PUT /v2/…</text>
+  <rect class="edge" x="230" y="70" width="140" height="46" rx="8"/>
+  <text class="t" x="300" y="91" text-anchor="middle">Envoy · us</text>
+  <text class="s" x="300" y="107" text-anchor="middle">hedef: eu</text>
+  <rect class="edge" x="230" y="170" width="140" height="46" rx="8"/>
+  <text class="t" x="300" y="191" text-anchor="middle">sidecar · us</text>
+  <text class="s" x="300" y="207" text-anchor="middle">eu'nun lideri nerede?</text>
+  <path class="arrow" d="M152,93 L228,93"/>
+  <path class="arrow2" d="M300,118 L300,168"/>
+
+  <rect class="region" x="490" y="20" width="370" height="230" rx="12"/>
+  <text class="t" x="675" y="44" text-anchor="middle">eu (ev bölgesi)</text>
+  <rect class="svc" x="680" y="70" width="160" height="46" rx="8"/>
+  <text class="t" x="760" y="91" text-anchor="middle">broker</text>
+  <text class="s" x="760" y="107" text-anchor="middle">:8110</text>
+  <rect class="svc" x="680" y="135" width="160" height="46" rx="8"/>
+  <text class="t" x="760" y="156" text-anchor="middle">broker-2</text>
+  <text class="s" x="760" y="172" text-anchor="middle">:8111</text>
+  <rect class="data" x="680" y="198" width="160" height="40" rx="8"/>
+  <text class="lab" x="760" y="223" text-anchor="middle">eu kümesinin lideri</text>
+  <path class="arrow" d="M760,183 L760,196"/>
+
+  <path class="dash" d="M372,88 L678,92"/>
+  <path class="dash" d="M372,100 L678,155"/>
+  <text class="lab" x="525" y="78" text-anchor="middle">WireGuard</text>
+  <text class="s" x="585" y="200" text-anchor="middle">her saniye sağlık kontrolü;</text>
+  <text class="s" x="585" y="215" text-anchor="middle">bozuk kopya devreden çıkar,</text>
+  <text class="s" x="585" y="230" text-anchor="middle">istek diğerinde tekrar denenir</text>
+</svg>
+</div>
+<ul>
+  <li>Sidecar, etcd'den her kümenin liderinin nerede olduğunu öğrenir ve Envoy'a hedef bölgeyi söyler.</li>
+  <li>eu çökerse ve lider us'a geçerse, eu kullanıcılarının istekleri otomatik olarak us'ta kalır.</li>
+  <li><b>İkinci kopyalar:</b> Başka bölgeye giden yolda da iki kopya var (broker ve broker-2, identity ve identity-2). Biri yeniden başlarken istek diğerine gider; kesintisiz güncelleme testinde bu rotada 0 hata oldu.</li>
+  <li>Bir isteğin bölgeler arasında sonsuza kadar dolaşmaması için bir "hop" başlığı var. Bu başlığı sadece diğer bölgelerin Envoy'ları gönderebilir.</li>
+</ul>
+
+<!-- 9 -->
+<h2 id="veri">9. Veri katmanı: neden hiçbir şey kaybolmuyor</h2>
+<div class="fig">
+<svg viewBox="0 0 880 210" role="img" aria-label="Bir yazmanın onaylanması">
+  <rect class="ext" x="20" y="80" width="120" height="50" rx="8"/>
+  <text class="t" x="80" y="102" text-anchor="middle">Yazma</text>
+  <text class="s" x="80" y="118" text-anchor="middle">eu kullanıcısı</text>
+
+  <rect class="data" x="220" y="70" width="180" height="70" rx="10"/>
+  <text class="t" x="310" y="98" text-anchor="middle">eu lideri</text>
+  <text class="s" x="310" y="116" text-anchor="middle">Nürnberg</text>
+
+  <rect class="data" x="520" y="15" width="180" height="56" rx="10"/>
+  <text class="t" x="610" y="38" text-anchor="middle">eu yedeği · us</text>
+  <text class="s" x="610" y="56" text-anchor="middle">~98 ms uzakta</text>
+  <rect class="data" x="520" y="140" width="180" height="56" rx="10"/>
+  <text class="t" x="610" y="163" text-anchor="middle">eu yedeği · ap</text>
+  <text class="s" x="610" y="181" text-anchor="middle">~160 ms uzakta</text>
+
+  <rect class="ok" x="745" y="80" width="120" height="50" rx="8" style="fill:var(--okbg);stroke:var(--ok);stroke-width:1.6"/>
+  <text class="t" x="805" y="102" text-anchor="middle">Onay</text>
+  <text class="s" x="805" y="118" text-anchor="middle">en az 1 yedek aldı</text>
+
+  <path class="arrow" d="M142,105 L218,105"/>
+  <path class="dash" d="M402,92 L518,45"/>
+  <path class="dash" d="M402,118 L518,165"/>
+  <path class="arrow" d="M702,45 L770,78"/>
+  <text class="s" x="470" y="109" text-anchor="middle">senkron kopyalama</text>
+  <text class="s" x="760" y="150" text-anchor="middle">ANY 1 (us, ap)</text>
+</svg>
+</div>
+<ul>
+  <li>Bir yazma, <b>başka bir kıtadaki en az bir yedek</b> onu alana kadar onaylanmaz. Bu, yazma başına ~100 ms ekliyor; veri kaybolmamasının bedeli bu.</li>
+  <li>Lider çökerse Patroni, onaylanmış her yazmaya sahip olan yedeği lider yapar. Testlerde bu 23–27 sn sürdü.</li>
+  <li>Lider seçimi etcd'deki çoğunluk oylamasıyla yapılıyor. Yalnız kalan bir bölge çoğunluğu olmadığı için yazma kabul etmez. Böylece hiçbir zaman iki lider olmaz.</li>
+</ul>
+
+<!-- 10 -->
+<h2 id="neden">10. Neden VPS'te (Hetzner) test ettik</h2>
+<p>Bütün testler önce Mac'te, Docker içinde geçiyordu. Ama laptop'ta bazı şeyleri gerçekten denemek mümkün değil:</p>
+<table>
+  <tr><th>Laptop'ta</th><th>Gerçek sunucularda</th></tr>
+  <tr><td>Bölgeler arası gecikme ~0 ms</td><td>eu↔us <b>98 ms</b>, eu↔ap <b>160 ms</b>. Senkron kopyalama gerçek mesafede de çalışıyor mu?</td></tr>
+  <tr><td>"Bölge kaybı" = bir container'ı durdurmak</td><td>Sunucu Hetzner'den <b>fişi çekilir gibi kapatılıyor</b>. Açık bağlantılar yarıda kalıyor, ölü bağlantılar birikiyor.</td></tr>
+  <tr><td>Tek makine, tek disk, tek ağ</td><td>Gerçek disk dolması, gerçek paket kaybı, gerçek ağ bölünmesi.</td></tr>
+  <tr><td>Bütün servisler aynı CPU'yu paylaşıyor</td><td>Her bölgenin kendi makinesi var. Yük ve 30 dakikalık soak gerçek sonuç veriyor.</td></tr>
+</table>
+<p>Kurulum 4 sunucudan oluşuyordu (3 bölge + 1 gözlem). Saatlik maliyet ~0,35 $; bütün testlerin toplam maliyeti ~3 $. Laptop'ta görünmeyen <b>8 gerçek hata</b> sadece bu testlerde ortaya çıktı ve hepsi düzeltildi.</p>
+
+<!-- 11 -->
+<h2 id="testler">11. Neleri test ettik (son tam test: 25/25)</h2>
+<p>Tam test 25 adımdan oluşuyor. Gözlem sunucusundan ve Mac'ten sırayla çalıştırıldı; hiç durmadan, hiçbir elle müdahale olmadan baştan sona geçti. Testlerde kullandığımız üç rota:</p>
+<ul>
+  <li><b>public:</b> girişsiz açık bir kiracı rotası. Herhangi bir bölgede cevaplanabilir.</li>
+  <li><b>private:</b> token isteyen bir kiracı rotası. Her istek sidecar'dan geçer.</li>
+  <li><b>home:</b> kullanıcının kendi verisine dokunan platform rotası. Kullanıcının ev kümesinin <b>o anki liderine</b> gitmek zorunda.</li>
+</ul>
+<div class="kpis">
+  <div class="kpi"><b>25 / 25</b><span>adım, tek seferde</span></div>
+  <div class="kpi"><b>0</b><span>kaybolan onaylı yazma</span></div>
+  <div class="kpi"><b>27–42 sn</b><span>bölge çökünce girişin geri gelmesi</span></div>
+  <div class="kpi"><b>270.030</b><span>30 dk'da istek, 0 hata</span></div>
+</div>
+<div class="legend"><span class="lg-edge">Kapı</span><span class="lg-svc">Servis</span><span class="lg-data">Veri</span><span class="lg-ext">Test aracı / kullanıcı</span><span class="lg-down">Testin bozduğu şey</span><span class="lg-ok">Beklenen sonuç</span></div>
+
+<!-- 11.1 -->
+<div class="test">
+<h3>11.1 Kurulum kontrolleri: status, exposed, measure <span class="pass">3/3 GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Testlere başlamadan önce sistem sağlıklı mı, dışarıya sadece gereken kapılar mı açık, ve kıtalar arası gerçek gecikme ne kadar?</p>
+<div class="fig">
+<svg viewBox="0 0 880 230" role="img" aria-label="Kurulum kontrolleri">
+  <rect class="ext" x="20" y="20" width="130" height="50" rx="8"/>
+  <text class="t" x="85" y="42" text-anchor="middle">İnternet</text>
+  <text class="s" x="85" y="58" text-anchor="middle">dışarıdan tarama</text>
+  <rect class="okbox" x="215" y="10" width="240" height="26" rx="6"/><text class="lab" x="335" y="28" text-anchor="middle">✓ SSH · ✓ 8080 · ✓ 9902 · ✓ WireGuard</text>
+  <rect class="down" x="215" y="44" width="240" height="26" rx="6"/><text class="lab" x="335" y="62" text-anchor="middle">✗ Postgres · ✗ etcd · ✗ servisler</text>
+  <path class="arrow" d="M152,38 L213,24"/>
+  <path class="arrow" d="M152,52 L213,57"/>
+  <text class="s" x="335" y="90" text-anchor="middle">exposed: sadece gereken kapılar açık</text>
+
+  <rect class="data" x="520" y="20" width="120" height="44" rx="8"/><text class="t" x="580" y="47" text-anchor="middle">eu</text>
+  <rect class="data" x="740" y="10" width="120" height="36" rx="8"/><text class="t" x="800" y="33" text-anchor="middle">us</text>
+  <rect class="data" x="740" y="70" width="120" height="36" rx="8"/><text class="t" x="800" y="93" text-anchor="middle">ap</text>
+  <path class="dash2" d="M642,36 L738,28"/><text class="lab" x="690" y="22" text-anchor="middle">98 ms</text>
+  <path class="dash2" d="M642,52 L738,86"/><text class="lab" x="680" y="88" text-anchor="middle">160 ms</text>
+  <text class="s" x="690" y="125" text-anchor="middle">measure: gidiş-dönüş süresi</text>
+
+  <rect class="ext" x="20" y="150" width="200" height="56" rx="8"/>
+  <text class="t" x="120" y="173" text-anchor="middle">Yazma onayı</text>
+  <text class="s" x="120" y="191" text-anchor="middle">16 istemci aynı anda</text>
+  <rect class="svc" x="300" y="140" width="250" height="36" rx="8"/><text class="lab" x="425" y="163" text-anchor="middle">sadece eu: <tspan font-weight="700">1,9 ms</tspan> · 8577 yazma/sn</text>
+  <rect class="svc" x="300" y="184" width="250" height="36" rx="8"/><text class="lab" x="425" y="207" text-anchor="middle">eu + başka kıta: <tspan font-weight="700">102 ms</tspan> · 156 yazma/sn</text>
+  <path class="arrow" d="M222,170 L298,158"/>
+  <path class="arrow" d="M222,186 L298,202"/>
+  <rect class="okbox" x="590" y="160" width="275" height="44" rx="8"/>
+  <text class="t" x="727" y="180" text-anchor="middle">status</text>
+  <text class="s" x="727" y="196" text-anchor="middle">3 küme · lider evde · yedekler 0 MB geride</text>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li><b>status:</b> Dört sunucunun çalıştığını kontrol ettik. Üç veritabanı kümesinde liderin kendi bölgesinde olduğuna, diğer iki üyenin "Quorum Standby / streaming" durumunda ve 0 MB geride olduğuna baktık.</li>
+      <li><b>exposed:</b> Her sunucuda genel IP adresinde dinleyen portları listeledik.</li>
+      <li><b>measure:</b> Bölgeler arası gidiş-dönüş süresini ölçtük. Bir yazmanın onaylanmasının, sadece yerel diskte beklendiğinde ve başka bir kıtadaki yedek beklendiğinde ne kadar sürdüğünü karşılaştırdık.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <ul>
+      <li>Dışarıya açık olanlar sadece SSH, kenar (8080), Envoy metrikleri (9902) ve WireGuard. Veritabanı, etcd ve servisler internetten görünmüyor; sadece şifreli iç ağda dinliyorlar.</li>
+      <li>eu → us <b>98 ms</b>, eu → ap <b>160 ms</b>.</li>
+      <li>Kıtalar arası onay yazmayı ~1,9 ms'den ~102 ms'ye çıkarıyor.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Neden önemli:</b> Diğer bütün testler bu temele dayanıyor. Ölçülen 100 ms, "veri asla kaybolmasın" kararının bedeli. Platform, yazma başına bu bedeli bilerek ödüyor.</p>
+</div>
+
+<!-- 11.2 -->
+<div class="test">
+<h3>11.2 Bir bölgenin tamamen kaybı: kullanıcı tarafı (test eu / us / ap) <span class="pass">3/3 GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Bir bölgenin sunucusu birden kapanırsa, o bölgede yaşayan kullanıcılar ne olur?</p>
+<div class="fig">
+<svg viewBox="0 0 880 230" role="img" aria-label="Bölge kaybında kullanıcı tarafı">
+  <rect class="ext" x="20" y="90" width="140" height="56" rx="8"/>
+  <text class="t" x="90" y="113" text-anchor="middle">eu kullanıcısı</text>
+  <text class="s" x="90" y="131" text-anchor="middle">Playwright testi</text>
+
+  <rect class="down" x="260" y="10" width="200" height="70" rx="10"/>
+  <text class="t" x="360" y="38" text-anchor="middle">eu sunucusu</text>
+  <text class="s" x="360" y="56" text-anchor="middle">hcloud poweroff · fişi çekildi</text>
+  <path class="cut" d="M162,105 L258,55"/>
+  <text class="xmark" x="215" y="76" text-anchor="middle">✗</text>
+
+  <rect class="edge" x="260" y="140" width="200" height="56" rx="10"/>
+  <text class="t" x="360" y="163" text-anchor="middle">us Envoy + sidecar</text>
+  <text class="s" x="360" y="181" text-anchor="middle">eu'nun yeni lideri: us</text>
+  <path class="arrow" d="M162,130 L258,165"/>
+  <text class="lab" x="210" y="168" text-anchor="middle">giriş</text>
+
+  <rect class="data" x="540" y="140" width="150" height="56" rx="8"/>
+  <text class="t" x="615" y="163" text-anchor="middle">eu kümesi</text>
+  <text class="s" x="615" y="181" text-anchor="middle">us'taki yedek lider oldu</text>
+  <path class="arrow" d="M462,168 L538,168"/>
+
+  <rect class="okbox" x="740" y="80" width="125" height="50" rx="8"/>
+  <text class="t" x="802" y="102" text-anchor="middle">giriş ✓</text>
+  <text class="s" x="802" y="118" text-anchor="middle">42 sn sonra</text>
+  <rect class="okbox" x="740" y="150" width="125" height="50" rx="8"/>
+  <text class="t" x="802" y="172" text-anchor="middle">yeni kiracı ✓</text>
+  <text class="s" x="802" y="188" text-anchor="middle">us + ap'de, 49 sn</text>
+  <path class="arrow" d="M692,160 L738,110"/>
+  <path class="arrow" d="M692,172 L738,175"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li>Her bölgede kullanıcılar kaydolup kiracı oluşturdu.</li>
+      <li>Bir bölgenin sunucusu Hetzner'den <b>aniden kapatıldı</b>. Düzgün bir kapanış değil; fişi çekmek gibi.</li>
+      <li>O bölgede yaşayan kullanıcılar <b>diğer bölgeden</b> giriş yapmayı denedi. Ne zaman başardıkları ölçüldü.</li>
+      <li>Aynı kullanıcılar yeni bir kiracı açtı. Kiracının diğer iki bölgede yayına girmesi beklendi.</li>
+      <li>Daha önce oluşturulan kiracıların hepsinin hâlâ yerinde olduğu kontrol edildi.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <table>
+      <tr><th>Kapanan</th><th>Giriş geri geldi</th><th>Yeni kiracı yayında</th></tr>
+      <tr><td>eu</td><td>42 sn</td><td>49 sn</td></tr>
+      <tr><td>us</td><td>27 sn</td><td>36 sn</td></tr>
+      <tr><td>ap</td><td>34 sn</td><td>39 sn</td></tr>
+    </table>
+    <p>Önceden oluşturulmuş bütün kiracılar yerindeydi.</p>
+  </div>
+</div>
+<p class="why"><b>Neden önemli:</b> Kimse elle müdahale etmedi. Veritabanı kendi liderini seçti, sidecar'lar bunu etcd'den öğrendi ve istekleri yeni lidere yönlendirmeye başladı. Bu 30–40 saniyelik süre, ölü bir sunucunun "ölü" kabul edilmesini ve yeni liderin seçilmesini içeriyor.</p>
+</div>
+
+<!-- 11.3 -->
+<div class="test">
+<h3>11.3 Bir bölgenin tamamen kaybı: veri tarafı (test-db eu / us / ap) <span class="pass">3/3 GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Sunucu yazma işleminin tam ortasında kapanırsa, "tamam, kaydettim" dediğimiz her şey gerçekten duruyor mu?</p>
+<div class="fig">
+<svg viewBox="0 0 880 210" role="img" aria-label="Bölge kaybında veri tarafı">
+  <rect class="ext" x="20" y="75" width="140" height="56" rx="8"/>
+  <text class="t" x="90" y="98" text-anchor="middle">Yazıcı</text>
+  <text class="s" x="90" y="116" text-anchor="middle">durmadan yazar, sayar</text>
+
+  <rect class="down" x="250" y="15" width="170" height="60" rx="10"/>
+  <text class="t" x="335" y="40" text-anchor="middle">eu lideri</text>
+  <text class="s" x="335" y="58" text-anchor="middle">yazarken kapatıldı</text>
+  <path class="arrow" d="M162,92 L248,52"/>
+  <text class="lab" x="222" y="95" text-anchor="middle">1306 onay</text>
+
+  <rect class="data" x="250" y="130" width="170" height="60" rx="10"/>
+  <text class="t" x="335" y="155" text-anchor="middle">us'taki yedek</text>
+  <text class="s" x="335" y="173" text-anchor="middle">26 sn'de lider oldu</text>
+  <path class="dash" d="M335,77 L335,128"/>
+  <text class="s" x="390" y="108" text-anchor="middle">senkron kopya</text>
+
+  <rect class="ext" x="510" y="130" width="150" height="60" rx="8"/>
+  <text class="t" x="585" y="155" text-anchor="middle">Sayım</text>
+  <text class="s" x="585" y="173" text-anchor="middle">onaylılar duruyor mu?</text>
+  <path class="arrow" d="M422,160 L508,160"/>
+
+  <rect class="okbox" x="720" y="130" width="140" height="60" rx="8"/>
+  <text class="t" x="790" y="155" text-anchor="middle">kayıp: 0</text>
+  <text class="s" x="790" y="173" text-anchor="middle">1306 onay · 1312 kayıt</text>
+  <path class="arrow" d="M662,160 L718,160"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li>Bir program o bölgenin veritabanına <b>durmadan</b> yazdı. Her yazma için veritabanının "onaylandı" cevabını kaydetti.</li>
+      <li>Yazmalar sürerken sunucu aniden kapatıldı.</li>
+      <li>Patroni, başka kıtadaki bir yedeği lider yaptı.</li>
+      <li>Program yeni lidere bağlanıp onay aldığı her yazmayı tek tek aradı.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <table>
+      <tr><th>Küme</th><th>Yeni lider</th><th>Onaylanan</th><th>Bulunan</th><th>Kayıp</th></tr>
+      <tr><td>eu</td><td>26 sn</td><td>1306</td><td>1312</td><td><b>0</b></td></tr>
+      <tr><td>us</td><td>24 sn</td><td>908</td><td>909</td><td><b>0</b></td></tr>
+      <tr><td>ap</td><td>24 sn</td><td>651</td><td>651</td><td><b>0</b></td></tr>
+    </table>
+  </div>
+</div>
+<p class="why"><b>"Bulunan" neden "onaylanan"dan fazla?</b> Sunucu kapanırken bazı yazmalar yedeğe ulaştı ama "onaylandı" cevabı istemciye dönemedi. Bu yazmalar kaybolmadı, sadece istemci onları göremedi. Bu güvenli tarafta bir hata; tersi, yani onaylanıp kaybolan veri, asla olmamalı ve olmadı.</p>
+</div>
+
+<!-- 11.4 -->
+<div class="test">
+<h3>11.4 Geri dönüş (heal ×6) <span class="pass">6/6 GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Kapanan bölge geri gelince sistem kendiliğinden eski düzenine dönüyor mu?</p>
+<div class="fig">
+<svg viewBox="0 0 880 150" role="img" aria-label="Geri dönüş adımları">
+  <rect class="ext" x="10" y="45" width="140" height="56" rx="8"/><text class="t" x="80" y="68" text-anchor="middle">sunucu açıldı</text><text class="s" x="80" y="86" text-anchor="middle">hcloud poweron</text>
+  <rect class="data" x="185" y="45" width="150" height="56" rx="8"/><text class="t" x="260" y="68" text-anchor="middle">yedek olarak katılır</text><text class="s" x="260" y="86" text-anchor="middle">eksik veriyi çeker</text>
+  <rect class="data" x="370" y="45" width="150" height="56" rx="8"/><text class="t" x="445" y="68" text-anchor="middle">quorum'a girer</text><text class="s" x="445" y="86" text-anchor="middle">"Quorum Standby"</text>
+  <rect class="svc" x="555" y="45" width="150" height="56" rx="8"/><text class="t" x="630" y="68" text-anchor="middle">switchover</text><text class="s" x="630" y="86" text-anchor="middle">liderlik eve döner</text>
+  <rect class="okbox" x="740" y="45" width="130" height="56" rx="8"/><text class="t" x="805" y="68" text-anchor="middle">2 yedek akışta</text><text class="s" x="805" y="86" text-anchor="middle">her kümede</text>
+  <path class="arrow" d="M152,73 L183,73"/>
+  <path class="arrow" d="M337,73 L368,73"/>
+  <path class="arrow" d="M522,73 L553,73"/>
+  <path class="arrow" d="M707,73 L738,73"/>
+  <text class="s" x="537" y="130" text-anchor="middle">hazır değilse 120 sn boyunca tekrar dener ve Patroni'nin cevabını log'a yazar</text>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li>Her bölge testinden sonra kapanan sunucu yeniden açıldı.</li>
+      <li>Eski lider, artık yedek olarak kümeye katıldı ve kaçırdığı veriyi çekti.</li>
+      <li>Senkron kopya kümesine (quorum) girmesi beklendi.</li>
+      <li>Liderlik ev bölgesine geri verildi (switchover).</li>
+      <li>Üç kümenin her birinde iki yedeğin akışta olduğu doğrulandı.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <ul>
+      <li>6 geri dönüşün hepsinde Patroni "Successfully switched over" cevabını verdi.</li>
+      <li>Her biri 110–151 sn sürdü.</li>
+      <li>Her seferinde 3 kümenin hepsinde 2 yedek akıştaydı.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Neden önemli:</b> İlk denemede bu adım bir kez düşmüştü: geçiş komutu bir kez gönderiliyor ve cevabı görmezden geliniyordu. Artık kopyanın hazır olması bekleniyor, gerekirse tekrar deneniyor ve sonuç log'a yazılıyor.</p>
+</div>
+
+<!-- 11.5 -->
+<div class="test">
+<h3>11.5 Ağ bölünmesi (partition eu) <span class="pass">8/8 GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> eu çalışmaya devam ederken diğer bölgelerle bağlantısı koparsa ne olur? İki taraf da kendini lider sanıp farklı veri yazar mı ("split brain")?</p>
+<div class="fig">
+<svg viewBox="0 0 880 230" role="img" aria-label="Ağ bölünmesi">
+  <rect class="down" x="20" y="60" width="210" height="110" rx="12"/>
+  <text class="t" x="125" y="88" text-anchor="middle">eu (yalnız kaldı)</text>
+  <text class="lab" x="125" y="112" text-anchor="middle">43 yazma denendi</text>
+  <text class="lab" x="125" y="132" text-anchor="middle" font-weight="700">0 onay</text>
+  <text class="s" x="125" y="152" text-anchor="middle">lider olmayı bıraktı</text>
+
+  <line x1="300" y1="20" x2="300" y2="210" stroke="var(--bad)" stroke-width="3" stroke-dasharray="8 6"/>
+  <text class="lab" x="300" y="14" text-anchor="middle" style="fill:var(--bad)">ağ kesildi · 130 sn</text>
+  <path class="cut" d="M232,100 L296,100"/><text class="xmark" x="300" y="106" text-anchor="middle">✗</text>
+
+  <rect class="region" x="370" y="30" width="300" height="170" rx="12"/>
+  <text class="t" x="520" y="54" text-anchor="middle">çoğunluk: us + ap</text>
+  <rect class="data" x="390" y="70" width="125" height="50" rx="8"/><text class="t" x="452" y="92" text-anchor="middle">us-eu</text><text class="s" x="452" y="108" text-anchor="middle">39 sn'de yeni lider</text>
+  <rect class="data" x="530" y="70" width="125" height="50" rx="8"/><text class="t" x="592" y="92" text-anchor="middle">ap-eu</text><text class="s" x="592" y="108" text-anchor="middle">yedek</text>
+  <text class="lab" x="520" y="150" text-anchor="middle">20 yazma onaylandı</text>
+  <text class="lab" x="520" y="172" text-anchor="middle">eu kullanıcısı us üzerinden giriş yaptı ✓</text>
+
+  <rect class="okbox" x="710" y="70" width="155" height="96" rx="10"/>
+  <text class="t" x="787" y="94" text-anchor="middle">bağlantı dönünce</text>
+  <text class="s" x="787" y="114" text-anchor="middle">eu-eu yedek olarak döndü</text>
+  <text class="s" x="787" y="132" text-anchor="middle">tek lider</text>
+  <text class="s" x="787" y="150" text-anchor="middle">20 yazmanın hepsi yerinde</text>
+  <path class="arrow" d="M672,118 L708,118"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li>eu sunucusu açık bırakıldı ama diğer bölgelerle trafiği güvenlik duvarıyla (<code>iptables</code>, WireGuard arayüzünde) kesildi.</li>
+      <li>Hem yalnız kalan eu'ya hem de çoğunluk tarafına yazma yapıldı.</li>
+      <li>130 sn sonra bağlantı geri açıldı.</li>
+      <li>Kaç lider olduğu ve hangi yazmaların kaldığı kontrol edildi.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <ul>
+      <li>Yalnız kalan eu, 43 yazmanın <b>hiçbirini</b> onaylamadı ve lider olmayı bıraktı.</li>
+      <li>Çoğunluk 39 sn'de us-eu'yu lider seçti ve 20 yazma onayladı.</li>
+      <li>eu kullanıcısı bu sırada us üzerinden giriş yapabildi.</li>
+      <li>Bağlantı dönünce eu-eu yedek olarak katıldı. Tek lider vardı ve 20 yazmanın hepsi duruyordu.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Neden önemli:</b> Bu, dağıtık sistemlerdeki en tehlikeli durum. İki taraf da yazma kabul etseydi veriler birbirine karışırdı ve bir tarafın yazdıkları sonradan silinirdi. etcd'deki çoğunluk oylaması bunu engelliyor: çoğunluğu olmayan taraf yazma kabul etmiyor.</p>
+</div>
+
+<!-- 11.6 -->
+<div class="test">
+<h3>11.6 Trafik altında bölge kaybı (failover-load eu) <span class="pass">GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Gerçek trafik akarken bir bölge çökerse kullanıcılar ne kadar hata görür?</p>
+<div class="fig">
+<svg viewBox="0 0 880 250" role="img" aria-label="Trafik altında bölge kaybı">
+  <rect class="ext" x="20" y="70" width="130" height="56" rx="8"/>
+  <text class="t" x="85" y="93" text-anchor="middle">k6</text>
+  <text class="s" x="85" y="111" text-anchor="middle">50 istek/sn · 300 sn</text>
+  <rect class="edge" x="220" y="70" width="130" height="56" rx="8"/>
+  <text class="t" x="285" y="93" text-anchor="middle">us Envoy</text>
+  <text class="s" x="285" y="111" text-anchor="middle">eu kullanıcıları için</text>
+  <path class="arrow" d="M152,98 L218,98"/>
+
+  <rect class="okbox" x="430" y="10" width="200" height="40" rx="8"/><text class="lab" x="530" y="35" text-anchor="middle">public · 9651 istek · <tspan font-weight="700">0 hata</tspan></text>
+  <rect class="okbox" x="430" y="58" width="200" height="40" rx="8"/><text class="lab" x="530" y="83" text-anchor="middle">private · 2367 istek · <tspan font-weight="700">0 hata</tspan></text>
+  <rect class="svc" x="430" y="110" width="200" height="40" rx="8"/><text class="lab" x="530" y="135" text-anchor="middle">home · 2983 istek · 333 hata</text>
+  <path class="arrow" d="M352,88 L428,32"/>
+  <path class="arrow" d="M352,96 L428,78"/>
+  <path class="arrow" d="M352,108 L428,128"/>
+
+  <rect class="down" x="700" y="90" width="160" height="40" rx="8"/><text class="lab" x="780" y="115" text-anchor="middle">eu lideri · 65. sn kapandı</text>
+  <path class="cut" d="M632,128 L698,112"/>
+
+  <!-- timeline -->
+  <text class="s" x="20" y="185">zaman çizelgesi (home rotası)</text>
+  <rect x="20" y="195" width="840" height="18" rx="4" style="fill:var(--okbg);stroke:var(--ok)"/>
+  <rect x="213" y="195" width="87" height="18" style="fill:var(--badbg);stroke:var(--bad)"/>
+  <line x1="204" y1="190" x2="204" y2="220" stroke="var(--fg)" stroke-width="1.5"/>
+  <text class="s" x="20" y="235">0 sn</text>
+  <text class="s" x="200" y="235" text-anchor="end">65 sn: eu kapandı</text>
+  <text class="s" x="306" y="235">69–100 sn: lider seçiliyor (30,8 sn hata)</text>
+  <text class="s" x="860" y="235" text-anchor="end">300 sn</text>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li>us üzerinden, eu'da yaşayan kullanıcılar adına 5 dakika boyunca saniyede 50 istek gönderildi.</li>
+      <li>65. saniyede eu sunucusu kapatıldı.</li>
+      <li>Her rota için hangi saniyelerde hata olduğu kaydedildi.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <ul>
+      <li><b>public ve private: 12.018 istek, 0 hata.</b> Bu istekler veri gerektirmediği için us'ta cevaplanmaya devam etti.</li>
+      <li><b>home:</b> eu'nun verisine yazdığı için yeni lider seçilene kadar 30,8 sn hata verdi. Sonra tamamen düzeldi.</li>
+      <li>Test sonunda bütün rotalar çalışıyordu.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Neden önemli:</b> Bölge kaybının etkisi sadece o bölgenin verisine yazan isteklerle sınırlı kaldı ve süresi lider seçimi kadar oldu. Diğer her şey kesintisiz çalıştı.</p>
+</div>
+
+<!-- 11.7 -->
+<div class="test">
+<h3>11.7 Çoğunluk kaybı (quorum ap) <span class="pass">7/7 GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> İki bölge birden giderse, tek kalan bölge ne yapar?</p>
+<div class="fig">
+<svg viewBox="0 0 880 200" role="img" aria-label="Çoğunluk kaybı">
+  <rect class="down" x="20" y="20" width="160" height="56" rx="10"/><text class="t" x="100" y="44" text-anchor="middle">eu</text><text class="s" x="100" y="62" text-anchor="middle">kapatıldı</text>
+  <rect class="down" x="20" y="110" width="160" height="56" rx="10"/><text class="t" x="100" y="134" text-anchor="middle">us</text><text class="s" x="100" y="152" text-anchor="middle">kapatıldı</text>
+  <rect class="data" x="290" y="60" width="180" height="70" rx="10"/><text class="t" x="380" y="86" text-anchor="middle">ap (yalnız)</text><text class="s" x="380" y="104" text-anchor="middle">etcd: 1/3 oy, çoğunluk yok</text>
+  <path class="cut" d="M182,48 L288,82"/>
+  <path class="cut" d="M182,138 L288,110"/>
+
+  <rect class="okbox" x="560" y="10" width="300" height="38" rx="8"/><text class="lab" x="710" y="34" text-anchor="middle">yazma kabul edilmedi ✓ (güvensiz)</text>
+  <rect class="okbox" x="560" y="56" width="300" height="38" rx="8"/><text class="lab" x="710" y="80" text-anchor="middle">var olan kiracı sunulmaya devam etti ✓</text>
+  <rect class="okbox" x="560" y="102" width="300" height="38" rx="8"/><text class="lab" x="710" y="126" text-anchor="middle">giriş: düzgün bir 503 cevabı ✓</text>
+  <rect class="okbox" x="560" y="148" width="300" height="38" rx="8"/><text class="lab" x="710" y="172" text-anchor="middle">79 sn sonra: her şey geri geldi ✓</text>
+  <path class="arrow" d="M472,80 L558,30"/>
+  <path class="arrow" d="M472,90 L558,75"/>
+  <path class="arrow" d="M472,100 L558,120"/>
+  <path class="arrow" d="M472,112 L558,165"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li>eu ve us aynı anda kapatıldı; ap tek başına kaldı.</li>
+      <li>ap'ye yazma ve giriş denendi, var olan bir kiracıya istek gönderildi.</li>
+      <li>79 sn sonra eu ve us geri açıldı.</li>
+      <li>Kiracının üç bölgede de sunulduğu kontrol edildi.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <ul>
+      <li>ap çoğunluk olmadan <b>hiçbir yazmayı onaylamadı</b>.</li>
+      <li>Var olan kiracılar ap'de sunulmaya devam etti.</li>
+      <li>Giriş, hata sayfası yerine düzgün bir "503: şu an hizmet veremiyorum" cevabı döndü.</li>
+      <li>Çoğunluk dönünce ap yeniden yazma kabul etti; kiracı eu, us ve ap'de sunuluyordu.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Neden önemli:</b> "Yanlış veri yazmaktansa yazmayı reddetmek" kuralı en kötü durumda da korundu. Okuma tarafı ise hizmet vermeye devam etti.</p>
+</div>
+
+<!-- 11.8 -->
+<div class="test">
+<h3>11.8 Control-plane kaybı (control-plane us) <span class="pass">6/6 GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Envoy'lara ayar dağıtan control-plane ölürse yeni servisler yayına girebilir mi, eskiler çalışmaya devam eder mi?</p>
+<div class="fig">
+<svg viewBox="0 0 880 180" role="img" aria-label="Control-plane kaybı">
+  <rect class="edge" x="20" y="60" width="150" height="56" rx="8"/><text class="t" x="95" y="83" text-anchor="middle">Envoy · us</text><text class="s" x="95" y="101" text-anchor="middle">xDS ile ayar alır</text>
+  <rect class="down" x="260" y="15" width="180" height="50" rx="8"/><text class="t" x="350" y="37" text-anchor="middle">control-plane</text><text class="s" x="350" y="53" text-anchor="middle">öldürüldü (docker kill)</text>
+  <rect class="svc" x="260" y="110" width="180" height="50" rx="8"/><text class="t" x="350" y="132" text-anchor="middle">control-plane-2</text><text class="s" x="350" y="148" text-anchor="middle">devraldı</text>
+  <path class="cut" d="M172,78 L258,42"/>
+  <path class="arrow2" d="M172,98 L258,134"/>
+  <text class="lab" x="95" y="40" text-anchor="middle">10 sn'de fark edildi</text>
+
+  <rect class="ext" x="520" y="110" width="150" height="50" rx="8"/><text class="t" x="595" y="132" text-anchor="middle">yeni kiracı</text><text class="s" x="595" y="148" text-anchor="middle">broker üzerinden</text>
+  <path class="arrow" d="M518,135 L442,135"/>
+  <rect class="okbox" x="720" y="60" width="145" height="56" rx="8"/><text class="t" x="792" y="83" text-anchor="middle">2,6 sn'de yayında</text><text class="s" x="792" y="101" text-anchor="middle">eski kiracılar çalışıyor</text>
+  <path class="arrow" d="M442,120 C560,80 640,85 718,88"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li>us'taki control-plane aniden öldürüldü.</li>
+      <li>Envoy'un bunu fark etme süresi ölçüldü.</li>
+      <li>Bu sırada yeni bir kiracı oluşturuldu ve yayına girme süresi ölçüldü.</li>
+      <li>Var olan bir kiracıya istek gönderildi.</li>
+      <li>Aynı test diğer kopya (control-plane-2) için tekrarlandı.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <table>
+      <tr><th>Öldürülen</th><th>Fark edildi</th><th>Yeni kiracı</th><th>Eski kiracı</th></tr>
+      <tr><td>control-plane</td><td>10 sn</td><td>2,6 sn</td><td>çalıştı</td></tr>
+      <tr><td>control-plane-2</td><td>9 sn</td><td>4,1 sn</td><td>çalıştı</td></tr>
+    </table>
+  </div>
+</div>
+<p class="why"><b>Neden önemli:</b> Envoy ayarını kendi belleğinde tuttuğu için control-plane ölse bile trafik durmuyor. İkinci kopya sayesinde yeni servis kaydı da durmadı.</p>
+</div>
+
+<!-- 11.9 -->
+<div class="test">
+<h3>11.9 Güvenlik <span class="pass">42/42 GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Kötü niyetli bir kullanıcı ya da kiracı platformu kandırabilir mi? Bir token iptal edilince ya da kullanıcı yasaklanınca bu ne kadar hızlı her yerde geçerli olur?</p>
+
+<p class="subt">a) Sahte kimlik başlıkları (16 kontrol)</p>
+<div class="fig">
+<svg viewBox="0 0 880 150" role="img" aria-label="Sahte kimlik başlıkları">
+  <rect class="down" x="20" y="45" width="170" height="60" rx="8"/><text class="t" x="105" y="68" text-anchor="middle">Saldırgan</text><text class="s" x="105" y="86" text-anchor="middle">x-user-id: admin …</text>
+  <rect class="edge" x="270" y="45" width="170" height="60" rx="8"/><text class="t" x="355" y="68" text-anchor="middle">Envoy + sidecar</text><text class="s" x="355" y="86" text-anchor="middle">8 iç başlığı siler</text>
+  <rect class="ext" x="520" y="45" width="150" height="60" rx="8"/><text class="t" x="595" y="68" text-anchor="middle">arka uç (echo)</text><text class="s" x="595" y="86" text-anchor="middle">ne gördüğünü söyler</text>
+  <rect class="okbox" x="730" y="45" width="135" height="60" rx="8"/><text class="t" x="797" y="68" text-anchor="middle">sadece gerçek</text><text class="s" x="797" y="86" text-anchor="middle">kimlik ulaştı</text>
+  <path class="arrow" d="M192,75 L268,75"/>
+  <path class="arrow" d="M442,75 L518,75"/>
+  <path class="arrow" d="M672,75 L728,75"/>
+  <text class="s" x="440" y="135" text-anchor="middle">x-user-id · x-user-name · x-user-role · x-user-home-region · x-user-scopes · x-user-auth · x-target-region · x-triedge-hop</text>
+</svg>
+</div>
+<ul>
+  <li>Sahte başlıkların hiçbiri arka uca ulaşmadı. Giriş yapmış bir kullanıcıda arka uç <b>gerçek</b> kullanıcı numarasını, rolü ve adı gördü.</li>
+  <li>Ziyaretçinin platform token'ı kiracının arka ucuna gönderilmedi.</li>
+  <li>Sadece sahte başlıklarla özel bir rotaya girilemedi (401).</li>
+</ul>
+
+<p class="subt">b) İçeriye sızma denemeleri (8 kontrol)</p>
+<div class="fig">
+<svg viewBox="0 0 880 170" role="img" aria-label="İç adrese yönlendirme denemeleri">
+  <rect class="down" x="20" y="55" width="170" height="60" rx="8"/><text class="t" x="105" y="78" text-anchor="middle">Kötü kiracı</text><text class="s" x="105" y="96" text-anchor="middle">"arka ucum: 10.66.0.1:2379"</text>
+  <rect class="svc" x="270" y="55" width="180" height="60" rx="8"/><text class="t" x="360" y="78" text-anchor="middle">broker + control-plane</text><text class="s" x="360" y="96" text-anchor="middle">adres ve alan adı kontrolü</text>
+  <rect class="okbox" x="530" y="55" width="130" height="60" rx="8"/><text class="t" x="595" y="78" text-anchor="middle">reddedildi</text><text class="s" x="595" y="96" text-anchor="middle">kiracı oluşmadı</text>
+  <path class="arrow" d="M192,85 L268,85"/>
+  <path class="arrow" d="M452,85 L528,85"/>
+  <text class="lab" x="700" y="30">Denenen hedefler:</text>
+  <text class="s" x="700" y="50">identity (WireGuard)</text>
+  <text class="s" x="700" y="68">etcd</text>
+  <text class="s" x="700" y="86">yönetim portu 9100</text>
+  <text class="s" x="700" y="104">bulut metadata 169.254.169.254</text>
+  <text class="s" x="700" y="122">nip.io / localtest.me</text>
+  <text class="s" x="700" y="140">(iç adrese çıkan alan adları)</text>
+</svg>
+</div>
+<ul>
+  <li>İçeriyi gösteren <b>7 adresin hepsi</b>, kiracı oluşturulurken reddedildi. Bunlara "masum görünen" alan adları da dahil: dışarıdan bakınca normal bir adres gibi görünen ama içeriye çıkan adlar.</li>
+  <li>Normal bir arka uç (echo) sorunsuz çalıştı.</li>
+</ul>
+
+<p class="subt">c) Token iptali ve kullanıcı yasaklama (18 kontrol)</p>
+<div class="fig">
+<svg viewBox="0 0 880 190" role="img" aria-label="Token iptali ve yasaklama">
+  <rect class="ext" x="20" y="65" width="150" height="56" rx="8"/><text class="t" x="95" y="88" text-anchor="middle">eu'daki yönetici</text><text class="s" x="95" y="106" text-anchor="middle">ap kullanıcısını yasaklar</text>
+  <rect class="svc" x="240" y="65" width="140" height="56" rx="8"/><text class="t" x="310" y="88" text-anchor="middle">identity</text><text class="s" x="310" y="106" text-anchor="middle">ap kümesine yazar</text>
+  <rect class="data" x="450" y="65" width="140" height="56" rx="8"/><text class="t" x="520" y="88" text-anchor="middle">outbox olayı</text><text class="s" x="520" y="106" text-anchor="middle">bölgelere akar</text>
+  <rect class="edge" x="660" y="10" width="205" height="46" rx="8"/><text class="lab" x="762" y="38" text-anchor="middle">sidecar eu · reddetti: 117 ms</text>
+  <rect class="edge" x="660" y="70" width="205" height="46" rx="8"/><text class="lab" x="762" y="98" text-anchor="middle">sidecar us · reddetti: 287 ms</text>
+  <rect class="edge" x="660" y="130" width="205" height="46" rx="8"/><text class="lab" x="762" y="158" text-anchor="middle">sidecar ap · reddetti: 406 ms</text>
+  <path class="arrow" d="M172,93 L238,93"/>
+  <path class="arrow" d="M382,93 L448,93"/>
+  <path class="arrow" d="M592,85 L658,35"/>
+  <path class="arrow" d="M592,93 L658,93"/>
+  <path class="arrow" d="M592,101 L658,152"/>
+</svg>
+</div>
+<table>
+  <tr><th>Olay</th><th>eu</th><th>us</th><th>ap</th></tr>
+  <tr><td>us'ta oluşturulan yeni token çalışmaya başladı</td><td>312 ms</td><td>298 ms</td><td>919 ms</td></tr>
+  <tr><td>İptal edilen token reddedildi</td><td>693 ms</td><td>439 ms</td><td>584 ms</td></tr>
+  <tr><td>Yasaklanan kullanıcının oturumu reddedildi</td><td>117 ms</td><td>287 ms</td><td>406 ms</td></tr>
+  <tr><td>Yasaklanan kullanıcının token'ı reddedildi</td><td>265 ms</td><td>463 ms</td><td>551 ms</td></tr>
+</table>
+<p class="why"><b>Neden önemli:</b> Yasak ve iptal <b>1 saniyeden kısa sürede</b> üç kıtada geçerli oldu ve yasaklanan kullanıcı tekrar giriş yapamadı (403). Yeni token'ın ilk istekte reddedilmemesi, sidecar'ın veritabanına sorma yolu sayesinde.</p>
+</div>
+
+<!-- 11.10 -->
+<div class="test">
+<h3>11.10 Kesintisiz güncelleme (rolling us) <span class="pass">GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Yeni bir sürüm yüklerken servisler tek tek yeniden başlatılırsa kullanıcılar hata görür mü?</p>
+<div class="fig">
+<svg viewBox="0 0 880 210" role="img" aria-label="Kesintisiz güncelleme">
+  <text class="t" x="20" y="40">eu</text><text class="t" x="20" y="95">us</text><text class="t" x="20" y="150">ap</text>
+  <g>
+    <rect class="svc" x="60" y="22" width="92" height="28" rx="5"/><text class="s" x="106" y="40" text-anchor="middle">identity, -2</text>
+    <rect class="edge" x="160" y="22" width="92" height="28" rx="5"/><text class="s" x="206" y="40" text-anchor="middle">sidecar, -2</text>
+    <rect class="svc" x="260" y="22" width="92" height="28" rx="5"/><text class="s" x="306" y="40" text-anchor="middle">broker, -2</text>
+    <rect class="svc" x="360" y="22" width="110" height="28" rx="5"/><text class="s" x="415" y="40" text-anchor="middle">control-plane, -2</text>
+  </g>
+  <g>
+    <rect class="svc" x="60" y="77" width="92" height="28" rx="5"/><text class="s" x="106" y="95" text-anchor="middle">identity, -2</text>
+    <rect class="edge" x="160" y="77" width="92" height="28" rx="5"/><text class="s" x="206" y="95" text-anchor="middle">sidecar, -2</text>
+    <rect class="svc" x="260" y="77" width="92" height="28" rx="5"/><text class="s" x="306" y="95" text-anchor="middle">broker, -2</text>
+    <rect class="svc" x="360" y="77" width="110" height="28" rx="5"/><text class="s" x="415" y="95" text-anchor="middle">control-plane, -2</text>
+  </g>
+  <g>
+    <rect class="svc" x="60" y="132" width="92" height="28" rx="5"/><text class="s" x="106" y="150" text-anchor="middle">identity, -2</text>
+    <rect class="edge" x="160" y="132" width="92" height="28" rx="5"/><text class="s" x="206" y="150" text-anchor="middle">sidecar, -2</text>
+    <rect class="svc" x="260" y="132" width="92" height="28" rx="5"/><text class="s" x="306" y="150" text-anchor="middle">broker, -2</text>
+    <rect class="svc" x="360" y="132" width="110" height="28" rx="5"/><text class="s" x="415" y="150" text-anchor="middle">control-plane, -2</text>
+  </g>
+  <path class="arrow" d="M60,185 L470,185"/>
+  <text class="s" x="265" y="203" text-anchor="middle">24 servis sırayla yeniden başlatıldı · her 16–26 sn'de bir</text>
+
+  <rect class="ext" x="540" y="20" width="140" height="50" rx="8"/><text class="t" x="610" y="42" text-anchor="middle">k6</text><text class="s" x="610" y="58" text-anchor="middle">50 istek/sn · 559 sn</text>
+  <rect class="okbox" x="540" y="90" width="320" height="34" rx="6"/><text class="lab" x="700" y="112" text-anchor="middle">public · 17.945 istek · <tspan font-weight="700">0 hata</tspan></text>
+  <rect class="okbox" x="540" y="130" width="320" height="34" rx="6"/><text class="lab" x="700" y="152" text-anchor="middle">private · 4467 istek · <tspan font-weight="700">0 hata</tspan></text>
+  <rect class="okbox" x="540" y="170" width="320" height="34" rx="6"/><text class="lab" x="700" y="192" text-anchor="middle">home · 5520 istek · <tspan font-weight="700">0 hata</tspan> (önceden 62)</text>
+  <path class="arrow" d="M610,72 L610,88"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li>us üzerinden, eu kullanıcıları adına saniyede 50 istek gönderildi.</li>
+      <li>Bu sırada üç bölgedeki 24 servis tek tek yeniden başlatıldı: identity, sidecar, broker ve control-plane, her birinin iki kopyası.</li>
+      <li>Her yeniden başlatmanın zamanı işaretlendi ve hatalarla karşılaştırıldı.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <ul>
+      <li>27.932 isteğin <b>hiçbiri</b> hata vermedi.</li>
+      <li>Önceki testte eu broker yeniden başlarken home rotası 5,2 sn hata vermişti. Başka bölgeye giden yola ikinci kopya eklendikten sonra bu hata kalmadı.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Neden önemli:</b> Platform, kullanıcı hiçbir şey fark etmeden güncellenebiliyor. Bunu iki kopya, sağlık kontrolü ve servislerin kapanmadan önce trafiği bırakması (drain) birlikte sağlıyor.</p>
+</div>
+
+<!-- 11.11 -->
+<div class="test">
+<h3>11.11 Paket kaybı (lossy) <span class="pass">GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Kıtalar arası ağ kötüleşirse (paket kaybı, dalgalanan gecikme) sistem dayanır mı?</p>
+<div class="fig">
+<svg viewBox="0 0 880 170" role="img" aria-label="Paket kaybı">
+  <rect class="data" x="20" y="60" width="120" height="50" rx="8"/><text class="t" x="80" y="90" text-anchor="middle">eu</text>
+  <rect class="data" x="300" y="10" width="120" height="50" rx="8"/><text class="t" x="360" y="40" text-anchor="middle">us</text>
+  <rect class="data" x="300" y="110" width="120" height="50" rx="8"/><text class="t" x="360" y="140" text-anchor="middle">ap</text>
+  <path class="bad2" d="M142,78 L298,38"/>
+  <path class="bad2" d="M142,92 L298,132"/>
+  <path class="bad2" d="M360,62 L360,108"/>
+  <text class="lab" x="190" y="30" text-anchor="middle" style="fill:var(--bad)">%2 kayıp + dalgalanma</text>
+  <text class="lab" x="190" y="150" text-anchor="middle" style="fill:var(--bad)">%2 kayıp + dalgalanma</text>
+
+  <rect class="ext" x="500" y="20" width="140" height="50" rx="8"/><text class="t" x="570" y="42" text-anchor="middle">k6</text><text class="s" x="570" y="58" text-anchor="middle">50 istek/sn · 120 sn</text>
+  <rect class="okbox" x="500" y="95" width="360" height="50" rx="8"/><text class="t" x="680" y="117" text-anchor="middle">6001 istek · 0 hata</text><text class="s" x="680" y="135" text-anchor="middle">bütün veritabanı yedekleri akışta kaldı</text>
+  <path class="arrow" d="M570,72 L570,93"/>
+</svg>
+</div>
+<ul>
+  <li><b>Nasıl yaptık:</b> Üç sunucunun WireGuard arayüzünde Linux'un ağ bozma aracıyla (<code>tc netem</code>) paketlerin %2'si bilerek düşürüldü. Gecikmeye de 10 ms ± 10 ms dalgalanma eklendi. Bu sırada 2 dakika trafik gönderildi.</li>
+  <li><b>Sonuç:</b> home, private ve public rotalarında 6001 istek, <b>0 hata</b>. Veritabanı kopyalarının hepsi akışta kaldı.</li>
+  <li><b>Neden önemli:</b> İnternet hiçbir zaman mükemmel değil. Kayıp paketlerin tekrar gönderilmesi ve bağlantıların akıllıca yönetilmesi sayesinde kullanıcı bunu hissetmedi.</li>
+</ul>
+</div>
+
+<!-- 11.12 -->
+<div class="test">
+<h3>11.12 Disk dolması (disk-full eu) <span class="pass">5/5 GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Bir bölgenin diski tamamen dolarsa veri kaybolur mu, sistem kendini toparlayabilir mi?</p>
+<div class="fig">
+<svg viewBox="0 0 880 220" role="img" aria-label="Disk dolması">
+  <text class="lab" x="20" y="25">eu diski</text>
+  <rect x="20" y="35" width="220" height="26" rx="5" style="fill:var(--badbg);stroke:var(--bad)"/>
+  <text class="lab" x="130" y="53" text-anchor="middle" font-weight="700">75G / 75G · %100</text>
+
+  <rect class="down" x="20" y="90" width="220" height="56" rx="8"/><text class="t" x="130" y="113" text-anchor="middle">eu Postgres durdu</text><text class="s" x="130" y="131" text-anchor="middle">diske yazamıyor</text>
+  <path class="arrow" d="M130,63 L130,88"/>
+
+  <rect class="data" x="320" y="90" width="200" height="56" rx="8"/><text class="t" x="420" y="113" text-anchor="middle">us-eu lider oldu</text><text class="s" x="420" y="131" text-anchor="middle">92 sn sonra</text>
+  <path class="arrow" d="M242,118 L318,118"/>
+  <rect class="okbox" x="320" y="10" width="200" height="56" rx="8"/><text class="t" x="420" y="33" text-anchor="middle">50 yazmanın hepsi</text><text class="s" x="420" y="51" text-anchor="middle">yeni liderde ✓</text>
+  <path class="arrow" d="M420,88 L420,68"/>
+  <rect class="okbox" x="320" y="160" width="200" height="50" rx="8"/><text class="t" x="420" y="182" text-anchor="middle">giriş çalıştı ✓</text><text class="s" x="420" y="198" text-anchor="middle">eu kullanıcısı, us üzerinden</text>
+  <path class="arrow" d="M420,148 L420,158"/>
+
+  <rect class="ext" x="600" y="20" width="260" height="46" rx="8"/><text class="t" x="730" y="40" text-anchor="middle">disk boşaltıldı</text><text class="s" x="730" y="56" text-anchor="middle">98 sn sonra</text>
+  <rect class="okbox" x="600" y="90" width="260" height="56" rx="8"/><text class="t" x="730" y="113" text-anchor="middle">eu-eu kendiliğinden döndü</text><text class="s" x="730" y="131" text-anchor="middle">yedek olarak</text>
+  <rect class="okbox" x="600" y="160" width="260" height="50" rx="8"/><text class="t" x="730" y="182" text-anchor="middle">bütün servisler + etcd 3/3 ✓</text><text class="s" x="730" y="198" text-anchor="middle">çökeni zamanlayıcı başlatır</text>
+  <path class="arrow" d="M730,68 L730,88"/>
+  <path class="arrow" d="M730,148 L730,158"/>
+</svg>
+</div>
+<div class="two">
+  <div><b>Nasıl yaptık</b>
+    <ol>
+      <li>eu'ya 50 yazma yapıldı ve hepsi onaylandı.</li>
+      <li>eu'nun diski bir dosyayla %100 dolduruldu.</li>
+      <li>Liderin başka bölgeye geçmesi ve girişin çalışması beklendi.</li>
+      <li>98 sn sonra disk boşaltıldı.</li>
+      <li>eu'daki bütün servislerin çalıştığı ve etcd'nin üç üyesinin sağlıklı olduğu kontrol edildi.</li>
+    </ol>
+  </div>
+  <div><b>Sonuç</b>
+    <ul>
+      <li>Liderlik <b>92 sn</b>'de us'a geçti; 50 yazmanın hepsi korundu.</li>
+      <li>Disk doluyken eu kullanıcıları us üzerinden giriş yapabildi.</li>
+      <li>Disk boşalınca eu kimse dokunmadan geri geldi: bütün servisler çalışıyordu ve etcd 3/3 sağlıklıydı.</li>
+    </ul>
+  </div>
+</div>
+<p class="why"><b>Neden önemli:</b> Bir önceki denemede disk dolunca etcd çökmüş ve Docker onu bir daha başlatmamıştı. Artık her sunucuda çöken servisleri 30 sn'de bir kontrol edip başlatan bir zamanlayıcı var. Test de artık etcd'nin geri geldiğini ayrıca kontrol ediyor.</p>
+</div>
+
+<!-- 11.13 -->
+<div class="test">
+<h3>11.13 Yük (load) <span class="pass">GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Her istek kimlik kontrolünden geçerken sistem ne kadar hızlı cevap veriyor?</p>
+<div class="fig">
+<svg viewBox="0 -40 880 190" role="img" aria-label="Yük testi">
+  <rect class="ext" x="20" y="45" width="140" height="56" rx="8"/><text class="t" x="90" y="68" text-anchor="middle">k6 (us)</text><text class="s" x="90" y="86" text-anchor="middle">50 istek/sn · 1 dk</text>
+  <rect class="edge" x="230" y="45" width="130" height="56" rx="8"/><text class="t" x="295" y="78" text-anchor="middle">Envoy</text>
+  <rect class="edge" x="215" y="-36" width="160" height="30" rx="8"/><text class="lab" x="295" y="-16" text-anchor="middle">sidecar (kimlik kontrolü)</text>
+  <rect class="ext" x="430" y="45" width="130" height="56" rx="8"/><text class="t" x="495" y="68" text-anchor="middle">echo</text><text class="s" x="495" y="86" text-anchor="middle">kiracı arka ucu</text>
+  <path class="arrow" d="M162,73 L228,73"/>
+  <path class="arrow2" d="M295,-3 L295,42"/>
+  <path class="arrow" d="M362,73 L428,73"/>
+  <text class="s" x="195" y="118" text-anchor="middle">%80 public · %20 private</text>
+  <rect class="okbox" x="620" y="20" width="245" height="110" rx="8"/>
+  <text class="t" x="742" y="44" text-anchor="middle">3009 istek · %0 hata</text>
+  <text class="lab" x="742" y="68" text-anchor="middle">ortanca (p50): 1,27 ms</text>
+  <text class="lab" x="742" y="88" text-anchor="middle">%95'i (p95): 2,98 ms</text>
+  <text class="lab" x="742" y="108" text-anchor="middle">%99'u (p99): 5,1 ms</text>
+  <path class="arrow" d="M562,73 L618,73"/>
+</svg>
+</div>
+<ul>
+  <li><b>Nasıl yaptık:</b> us'taki k6, 1 dakika boyunca saniyede 50 istek gönderdi. İsteklerin %20'si token isteyen rotaya gitti, yani her biri sidecar'ın kimlik kontrolünden geçti.</li>
+  <li><b>Sonuç:</b> 3009 istek, 0 hata. 3001 kontrolün hepsi geçti. İsteklerin %95'i 3 ms'nin altında cevaplandı; hedef 200 ms idi.</li>
+  <li><b>Neden önemli:</b> Sidecar her kararı bellekten verdiği için kimlik kontrolü neredeyse hiç süre eklemiyor.</li>
+</ul>
+</div>
+
+<!-- 11.14 -->
+<div class="test">
+<h3>11.14 Uzun süreli trafik (soak, 30 dk) <span class="pass">GEÇTİ</span></h3>
+<p class="q"><b>Soru:</b> Sistem uzun süre çalışınca yavaşlıyor mu? Bellek sızıntısı ya da bağlantı birikmesi oluyor mu?</p>
+<div class="fig">
+<svg viewBox="0 0 880 190" role="img" aria-label="Soak testi">
+  <rect class="ext" x="20" y="10" width="150" height="46" rx="8"/><text class="lab" x="95" y="38" text-anchor="middle">k6 → 50 istek/sn</text>
+  <rect class="ext" x="20" y="72" width="150" height="46" rx="8"/><text class="lab" x="95" y="100" text-anchor="middle">k6 → 50 istek/sn</text>
+  <rect class="ext" x="20" y="134" width="150" height="46" rx="8"/><text class="lab" x="95" y="162" text-anchor="middle">k6 → 50 istek/sn</text>
+  <rect class="edge" x="240" y="10" width="120" height="46" rx="8"/><text class="t" x="300" y="38" text-anchor="middle">eu</text>
+  <rect class="edge" x="240" y="72" width="120" height="46" rx="8"/><text class="t" x="300" y="100" text-anchor="middle">us</text>
+  <rect class="edge" x="240" y="134" width="120" height="46" rx="8"/><text class="t" x="300" y="162" text-anchor="middle">ap</text>
+  <path class="arrow" d="M172,33 L238,33"/>
+  <path class="arrow" d="M172,95 L238,95"/>
+  <path class="arrow" d="M172,157 L238,157"/>
+  <rect class="okbox" x="430" y="10" width="435" height="46" rx="8"/><text class="lab" x="647" y="38" text-anchor="middle">90.010 istek · %0,000 hata · p95 3,6 ms · p99 5,8 ms</text>
+  <rect class="okbox" x="430" y="72" width="435" height="46" rx="8"/><text class="lab" x="647" y="100" text-anchor="middle">90.010 istek · %0,000 hata · p95 2,3 ms · p99 4,1 ms</text>
+  <rect class="okbox" x="430" y="134" width="435" height="46" rx="8"/><text class="lab" x="647" y="162" text-anchor="middle">90.010 istek · %0,000 hata · p95 5,2 ms · p99 7,8 ms</text>
+  <path class="arrow" d="M362,33 L428,33"/>
+  <path class="arrow" d="M362,95 L428,95"/>
+  <path class="arrow" d="M362,157 L428,157"/>
+</svg>
+</div>
+<ul>
+  <li><b>Nasıl yaptık:</b> Üç bölgeye aynı anda 30 dakika boyunca saniyede 50'şer istek gönderildi. Test sonunda her servisin bellek kullanımı da kaydedildi.</li>
+  <li><b>Sonuç:</b> Toplam <b>270.030 istek, 0 hata</b>. Yanıt süreleri baştan sona sabit kaldı. Servislerin belleği sınırın altındaydı; örneğin identity 512 MB sınırın ~330 MB'ını kullanıyordu.</li>
+  <li><b>Neden önemli:</b> Kısa testler bazı sorunları göstermez. Bellek sızıntısı, kapanmayan bağlantılar ve dolup taşan kuyruklar ancak uzun süre çalışınca ortaya çıkar. 30 dakikada böyle bir iz görülmedi.</li>
+</ul>
+</div>
+
+<!-- 12 -->
+<h2 id="kod">12. Kod yapısı</h2>
+<pre class="tree">tri-edge/
+├── services/
+│   ├── identity/        kayıt, giriş, JWT, PAT, yasaklama
+│   ├── edge-sidecar/    Envoy'un kimlik ve yetki kararları
+│   │   ├── auth/          JWT ve PAT doğrulama (PatValidator)
+│   │   ├── directory/     bellekteki kimlik dizini, outbox izleyici, PrimaryPatLookup
+│   │   ├── routing/       veritabanı liderinin yeri (LeaderCache), hedef bölge
+│   │   └── grpc/          Envoy'un ext_authz çağrısını karşılayan sunucu
+│   ├── broker/          Open Service Broker API, iş kuyruğu, işçi
+│   ├── control-plane/   kiracıdan Envoy ayarına
+│   │   ├── source/        kiracıları veritabanından ve outbox'tan okur
+│   │   ├── render/        Envoy ayarını üretir (ConfigRenderer)
+│   │   ├── validate/      gerçek Envoy ile dener, alan adı sahipliğini kontrol eder
+│   │   ├── xds/           ayarı Envoy'lara canlı gönderir, ACK'leri izler
+│   │   └── report/        "yayında" bilgisini etcd'ye yazar
+│   └── echo/            test için örnek arka uç
+├── libs/
+│   ├── common/          veritabanı bağlantıları, outbox, etcd istemcisi, lider bulma
+│   └── tenant-spec/     kiracı tanımının biçimi ve kuralları
+├── db/                  veritabanı şemaları ve göçleri
+├── envoy/               Envoy'un başlangıç ayarı
+├── deploy/
+│   ├── local/           Mac'te üç bölgelik prova
+│   └── hetzner/         gerçek sunucular
+│       ├── regions.sh     kurulum, iyileştirme (heal), silme
+│       ├── scenarios.sh   bölünme, disk dolması, paket kaybı… senaryoları
+│       ├── run-tests.sh   25 adımlık tam test
+│       ├── patroni.yml    veritabanı kümesi ayarları
+│       └── region.compose.yaml  her bölgede çalışan servisler
+├── tests/
+│   ├── e2e/             uçtan uca (Playwright): kiracı yaşam döngüsü, bölge kaybı
+│   ├── region-loss/     onaylanan yazmanın kaybolmadığını sayan test
+│   └── load/            k6 yük testleri
+└── observability/       Prometheus, Grafana panelleri, uyarılar</pre>
+<p>Projede 365 Java testi var: birim testleri ve gerçek Envoy, PostgreSQL ve etcd ile çalışan entegrasyon testleri. Bunların yanında uçtan uca testler ve Hetzner'deki 25 adımlık tam test var.</p>
+
+
+<footer>tri-edge · Tasarım fikri: Vasilios Syrakis ve Atlassian edge ekibi · Bu sayfa 5 Aralık 2026'daki test sonuçlarına göre hazırlandı.</footer>
+</main>
+</body>
+</html>

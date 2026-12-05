@@ -21,6 +21,10 @@ bootstrap:
         max_wal_senders: 10
         max_replication_slots: 10
         max_connections: 200
+        tcp_keepalives_idle: 10
+        tcp_keepalives_interval: 5
+        tcp_keepalives_count: 3
+        tcp_user_timeout: 25000
   initdb:
     - encoding: UTF8
     - data-checksums

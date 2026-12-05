@@ -1,5 +1,6 @@
 package dev.triedge.sidecar.config;
 
+import dev.triedge.common.db.ClusterConnection;
 import dev.triedge.common.db.ClusterDataSources;
 import dev.triedge.common.db.ClusterProperties;
 import dev.triedge.common.etcd.EtcdClient;
@@ -15,6 +16,8 @@ import dev.triedge.sidecar.directory.IdentityDirectory;
 import dev.triedge.sidecar.directory.IdentityEventApplier;
 import dev.triedge.sidecar.directory.IdentityIndex;
 import dev.triedge.sidecar.directory.InitialLoader;
+import dev.triedge.sidecar.directory.PatLookup;
+import dev.triedge.sidecar.directory.PrimaryPatLookup;
 import dev.triedge.sidecar.grpc.AuthorizationService;
 import dev.triedge.sidecar.grpc.GrpcServer;
 import dev.triedge.sidecar.grpc.Warmup;
@@ -26,7 +29,9 @@ import dev.triedge.sidecar.routing.PlatformRouting;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.availability.AvailabilityChangeEvent;
 import org.springframework.boot.availability.ReadinessState;
@@ -44,9 +49,30 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableScheduling
 public class SidecarConfiguration {
 
+    static final Duration PAT_LOOKUP_DEADLINE = Duration.ofMillis(150);
+    static final int PAT_LOOKUP_IN_FLIGHT = 16;
+    static final Duration PAT_LOOKUP_REMEMBER_MISSING = Duration.ofSeconds(5);
+    static final int PAT_LOOKUP_POOL = 2;
+
     @Bean(destroyMethod = "close")
     ClusterDataSources clusterDataSources(ClusterProperties properties) {
         return new ClusterDataSources(properties.clusters());
+    }
+
+    @Bean(destroyMethod = "close")
+    PrimaryPatLookup primaryPatLookup(ClusterProperties properties, Clock clock) {
+        Map<String, ClusterConnection> primaries = new LinkedHashMap<>();
+        properties.clusters().forEach((name, connection) -> primaries.put(name, new ClusterConnection(
+                primary(connection.url()), connection.username(), connection.password(), PAT_LOOKUP_POOL)));
+        return PrimaryPatLookup.of(new ClusterDataSources(primaries), PAT_LOOKUP_DEADLINE, PAT_LOOKUP_IN_FLIGHT,
+                PAT_LOOKUP_REMEMBER_MISSING, clock);
+    }
+
+    static String primary(String url) {
+        if (url.contains("targetServerType=")) {
+            return url.replaceAll("targetServerType=[A-Za-z]+", "targetServerType=primary");
+        }
+        return url + (url.contains("?") ? "&" : "?") + "targetServerType=primary";
     }
 
     @Bean
@@ -68,8 +94,9 @@ public class SidecarConfiguration {
     }
 
     @Bean
-    AuthPolicy authPolicy(JwksProvider jwks, SidecarProperties properties, IdentityIndex index, Clock clock) {
-        return new AuthPolicy(new JwtValidator(jwks, properties.issuer(), clock), new PatValidator(index, clock), index);
+    AuthPolicy authPolicy(JwksProvider jwks, SidecarProperties properties, IdentityIndex index, PatLookup lookup,
+            Clock clock) {
+        return new AuthPolicy(new JwtValidator(jwks, properties.issuer(), clock), new PatValidator(index, lookup, clock), index);
     }
 
     @Bean(destroyMethod = "close")

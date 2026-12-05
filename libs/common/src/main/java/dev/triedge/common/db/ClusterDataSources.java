@@ -5,7 +5,10 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Properties;
 import java.util.Set;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,6 +19,7 @@ public class ClusterDataSources implements AutoCloseable {
     static final int CONNECT_TIMEOUT_SECONDS = 2;
     static final int SOCKET_TIMEOUT_SECONDS = 10;
     static final int HOST_RECHECK_SECONDS = 2;
+    static final int LOGIN_TIMEOUT_SECONDS = 3;
     static final Duration VALIDATION_TIMEOUT = Duration.ofSeconds(1);
     static final Duration KEEPALIVE = Duration.ofSeconds(30);
 
@@ -65,9 +69,21 @@ public class ClusterDataSources implements AutoCloseable {
     private static HikariDataSource create(String name, ClusterConnection connection) {
         HikariConfig config = new HikariConfig();
         config.setPoolName("cluster-" + name);
-        config.setJdbcUrl(connection.url());
-        config.setUsername(connection.username());
-        config.setPassword(connection.password());
+        Optional<List<String>> hosts = HostByHostDataSource.split(connection.url());
+        if (hosts.isPresent()) {
+            Properties properties = new Properties();
+            properties.setProperty("user", connection.username());
+            properties.setProperty("password", connection.password());
+            properties.setProperty("connectTimeout", String.valueOf(CONNECT_TIMEOUT_SECONDS));
+            properties.setProperty("socketTimeout", String.valueOf(SOCKET_TIMEOUT_SECONDS));
+            properties.setProperty("tcpKeepAlive", "true");
+            properties.setProperty("loginTimeout", String.valueOf(LOGIN_TIMEOUT_SECONDS));
+            config.setDataSource(HostByHostDataSource.of(hosts.get(), properties));
+        } else {
+            config.setJdbcUrl(connection.url());
+            config.setUsername(connection.username());
+            config.setPassword(connection.password());
+        }
         config.setMaximumPoolSize(connection.maxPoolSize());
         config.setInitializationFailTimeout(-1);
         config.setConnectionTimeout(CONNECTION_TIMEOUT.toMillis());

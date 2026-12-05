@@ -38,6 +38,8 @@ step "quorum ap" ./scenarios.sh quorum ap
 step "control-plane us" ./scenarios.sh control-plane us
 step security ./scenarios.sh security
 step "rolling us" ./scenarios.sh rolling us
+step lossy ./scenarios.sh lossy
+step "disk-full eu" ./scenarios.sh disk-full eu
 step load ./regions.sh load
 step soak ./scenarios.sh soak
 

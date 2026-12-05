@@ -304,6 +304,33 @@ class ConfigRendererTest {
     }
 
     @Test
+    void backendConnectionsAreClosedBeforeTheBackendClosesThem() throws Exception {
+        EnvoyResources resources = threeRegions.render(List.of(TestTenants.tenant("shop", 3, shop)), false);
+
+        for (var cluster : resources.clusters()) {
+            if (cluster.getName().startsWith("platform.")) {
+                continue;
+            }
+            var options = cluster.getTypedExtensionProtocolOptionsOrThrow(
+                    "envoy.extensions.upstreams.http.v3.HttpProtocolOptions")
+                    .unpack(io.envoyproxy.envoy.extensions.upstreams.http.v3.HttpProtocolOptions.class);
+            assertThat(options.getCommonHttpProtocolOptions().getIdleTimeout().getSeconds())
+                    .as(cluster.getName())
+                    .isEqualTo(ConfigRenderer.UPSTREAM_IDLE_SECONDS);
+        }
+    }
+
+    @Test
+    void theTargetRegionStaysInsideThePlatform() throws Exception {
+        EnvoyResources resources = threeRegions.render(List.of(TestTenants.tenant("shop", 3, shop)), false);
+
+        VirtualHost host = resources.routes().getFirst().getVirtualHosts(0);
+        assertThat(host.getRoutes(0).getRequestHeadersToRemoveList()).doesNotContain(ConfigRenderer.TARGET_REGION_HEADER);
+        assertThat(host.getRoutes(1).getRequestHeadersToRemoveList()).contains(ConfigRenderer.TARGET_REGION_HEADER);
+        assertThat(host.getRoutes(2).getRequestHeadersToRemoveList()).contains(ConfigRenderer.TARGET_REGION_HEADER);
+    }
+
+    @Test
     void withoutPeersTheHopHeaderIsKeptSoForwardingCannotLoop() throws Exception {
         ConfigRenderer noPeers = new ConfigRenderer("eu", 8080, "edge-sidecar", 9001,
                 Map.of("us", "10.66.0.2", "ap", "10.66.0.3"), List.of());
@@ -355,6 +382,29 @@ class ConfigRendererTest {
         Cluster broker = cluster(resources, "tenant.platform.broker");
         assertThat(broker.getHealthChecksList()).isEmpty();
         assertThat(broker.getLoadAssignment().getEndpoints(0).getLbEndpointsCount()).isEqualTo(1);
+    }
+
+    @Test
+    void secondCopiesInOtherRegionsAreReachedToo() throws Exception {
+        ConfigRenderer replicated = new ConfigRenderer("eu", 8080, "127.0.0.1", 9001,
+                Map.of("us", "10.66.0.2", "ap", "{host}.ap.internal"), List.of(), null, null,
+                new ConfigRenderer.Replicas(List.of(9001, 9002), Map.of("identity", List.of("identity:8131"))));
+        EnvoyResources resources = replicated.render(List.of(platform()), false);
+
+        Cluster us = cluster(resources, "tenant.platform.identity.us");
+        assertThat(us.getLoadAssignment().getEndpoints(0).getLbEndpointsList())
+                .extracting(e -> e.getEndpoint().getAddress().getSocketAddress().getAddress() + ":"
+                        + e.getEndpoint().getAddress().getSocketAddress().getPortValue() + "/"
+                        + e.getEndpoint().getHealthCheckConfig().getPortValue())
+                .containsExactly("10.66.0.2:8130/9130", "10.66.0.2:8131/9131");
+        assertThat(us.getHealthChecks(0).getHttpHealthCheck().getPath()).isEqualTo("/actuator/health/readiness");
+        assertThat(us.hasOutlierDetection()).isTrue();
+        assertThat(cluster(resources, "tenant.platform.identity.ap").getLoadAssignment().getEndpoints(0)
+                .getLbEndpointsList())
+                .extracting(e -> e.getEndpoint().getAddress().getSocketAddress().getAddress())
+                .containsExactly("identity.ap.internal", "identity.ap.internal");
+        assertThat(cluster(resources, "tenant.platform.broker.us").getLoadAssignment().getEndpoints(0)
+                .getLbEndpointsCount()).isEqualTo(1);
     }
 
     @Test

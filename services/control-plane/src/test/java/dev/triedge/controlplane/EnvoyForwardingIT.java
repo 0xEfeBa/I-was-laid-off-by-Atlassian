@@ -111,7 +111,8 @@ class EnvoyForwardingIT {
         }).build().start();
         upstream = HttpServer.create(new InetSocketAddress("0.0.0.0", 0), 0);
         upstream.createContext("/", exchange -> {
-            byte[] body = "ok".getBytes(StandardCharsets.UTF_8);
+            String target = exchange.getRequestHeaders().getFirst(ConfigRenderer.TARGET_REGION_HEADER);
+            byte[] body = ("target=" + target).getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
@@ -164,6 +165,16 @@ class EnvoyForwardingIT {
                 .contains("eu");
         assertThat(get(eu, "shop.test", Map.of()).headers().firstValue(ConfigRenderer.SERVED_BY_HEADER))
                 .contains("eu");
+    }
+
+    @Test
+    void theBackendNeverSeesTheTargetRegion() throws Exception {
+        eventually(eu, "shop.test", Map.of(HOME, "us"), 200);
+
+        assertThat(get(eu, "shop.test", Map.of(HOME, "us")).body()).isEqualTo("target=null");
+        assertThat(get(eu, "shop.test", Map.of(HOME, "eu")).body()).isEqualTo("target=null");
+        assertThat(get(eu, "blog.test", Map.of(ConfigRenderer.TARGET_REGION_HEADER, "eu")).body())
+                .isEqualTo("target=null");
     }
 
     @Test
